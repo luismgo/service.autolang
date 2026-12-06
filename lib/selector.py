@@ -2,77 +2,7 @@
 import re
 import unicodedata
 
-# Map ISO 639-1, ISO 639-2/B, ISO 639-2/T, ISO 639-3 and common names to ISO 639-1
-LANG_MAP = {
-    'en': 'en', 'eng': 'en', 'english': 'en', 'ingles': 'en',
-    'es': 'es', 'spa': 'es', 'esp': 'es', 'spanish': 'es', 'espanol': 'es',
-    'castellano': 'es', 'castilian': 'es', 'latino': 'es', 'latam': 'es',
-    'ja': 'ja', 'jpn': 'ja', 'jap': 'ja', 'japanese': 'ja', 'japones': 'ja',
-    'ko': 'ko', 'kor': 'ko', 'korean': 'ko', 'coreano': 'ko',
-    'fr': 'fr', 'fra': 'fr', 'fre': 'fr', 'french': 'fr', 'frances': 'fr', 'francais': 'fr',
-    'de': 'de', 'deu': 'de', 'ger': 'de', 'german': 'de', 'aleman': 'de', 'deutsch': 'de',
-    'it': 'it', 'ita': 'it', 'italian': 'it', 'italiano': 'it',
-    'pt': 'pt', 'por': 'pt', 'portuguese': 'pt', 'portugues': 'pt',
-    'zh': 'zh', 'zho': 'zh', 'chi': 'zh', 'cmn': 'zh', 'yue': 'zh', 'cn': 'zh',
-    'chinese': 'zh', 'mandarin': 'zh', 'cantonese': 'zh', 'chino': 'zh',
-    'ru': 'ru', 'rus': 'ru', 'russian': 'ru', 'ruso': 'ru',
-    'hi': 'hi', 'hin': 'hi', 'hindi': 'hi',
-    'th': 'th', 'tha': 'th', 'thai': 'th', 'tailandes': 'th',
-    'tr': 'tr', 'tur': 'tr', 'turkish': 'tr', 'turco': 'tr',
-    'ar': 'ar', 'ara': 'ar', 'arabic': 'ar', 'arabe': 'ar',
-    'pl': 'pl', 'pol': 'pl', 'polish': 'pl', 'polaco': 'pl', 'polski': 'pl',
-    'nl': 'nl', 'nld': 'nl', 'dut': 'nl', 'dutch': 'nl', 'holandes': 'nl', 'neerlandes': 'nl', 'nederlands': 'nl',
-    'sv': 'sv', 'swe': 'sv', 'swedish': 'sv', 'sueco': 'sv', 'svenska': 'sv',
-    'da': 'da', 'dan': 'da', 'danish': 'da', 'danes': 'da', 'dansk': 'da',
-    'no': 'no', 'nor': 'no', 'nob': 'no', 'nno': 'no', 'nb': 'no', 'nn': 'no',
-    'norwegian': 'no', 'noruego': 'no', 'norsk': 'no',
-    'fi': 'fi', 'fin': 'fi', 'finnish': 'fi', 'fines': 'fi', 'suomi': 'fi',
-    'cs': 'cs', 'ces': 'cs', 'cze': 'cs', 'czech': 'cs', 'checo': 'cs',
-    'hu': 'hu', 'hun': 'hu', 'hungarian': 'hu', 'hungaro': 'hu',
-    'el': 'el', 'ell': 'el', 'gre': 'el', 'greek': 'el', 'griego': 'el',
-    'he': 'he', 'heb': 'he', 'iw': 'he', 'hebrew': 'he', 'hebreo': 'he',
-    'id': 'id', 'ind': 'id', 'indonesian': 'id', 'indonesio': 'id',
-    'vi': 'vi', 'vie': 'vi', 'vietnamese': 'vi', 'vietnamita': 'vi',
-    'tl': 'tl', 'tgl': 'tl', 'fil': 'tl', 'tagalog': 'tl', 'filipino': 'tl',
-    'uk': 'uk', 'ukr': 'uk', 'ukrainian': 'uk', 'ucraniano': 'uk',
-    'fa': 'fa', 'fas': 'fa', 'per': 'fa', 'persian': 'fa', 'farsi': 'fa', 'persa': 'fa',
-    'ca': 'ca', 'cat': 'ca', 'catalan': 'ca',
-    'ro': 'ro', 'ron': 'ro', 'rum': 'ro', 'romanian': 'ro', 'rumano': 'ro',
-    'hr': 'hr', 'hrv': 'hr', 'croatian': 'hr', 'croata': 'hr',
-    'sr': 'sr', 'srp': 'sr', 'serbian': 'sr', 'serbio': 'sr',
-    'sk': 'sk', 'slk': 'sk', 'slo': 'sk', 'slovak': 'sk', 'eslovaco': 'sk',
-    'bg': 'bg', 'bul': 'bg', 'bulgarian': 'bg', 'bulgaro': 'bg',
-    'ms': 'ms', 'msa': 'ms', 'may': 'ms', 'malay': 'ms', 'malayo': 'ms',
-    'bn': 'bn', 'ben': 'bn', 'bengali': 'bn',
-    'ta': 'ta', 'tam': 'ta', 'tamil': 'ta',
-    'te': 'te', 'tel': 'te', 'telugu': 'te',
-    'is': 'is', 'isl': 'is', 'ice': 'is', 'icelandic': 'is', 'islandes': 'is',
-}
-
-# Longer/safer keywords for inferring language from free-text track name when tag is 'und'/empty
-# Note: _fold_words() replaces underscores with spaces so Crunchyroll/scene names match cleanly.
-NAME_LANG_PATTERNS = [
-    ('es', re.compile(r'\b(spanish|espanol|castellano|castilian|latino|latam|latin\s*american?|es[-\s](?:419|mx|la|es|ar|co|cl))\b')),
-    ('en', re.compile(r'\b(english|ingles|en[-\s](?:us|gb|uk|ca|au))\b')),
-    ('ja', re.compile(r'\b(japanese|japones|nihongo)\b')),
-    ('ko', re.compile(r'\b(korean|coreano)\b')),
-    ('fr', re.compile(r'\b(french|frances|francais|vff|vfq|vfi)\b')),
-    ('de', re.compile(r'\b(german|aleman|deutsch)\b')),
-    ('it', re.compile(r'\b(italian|italiano)\b')),
-    ('pt', re.compile(r'\b(portuguese|portugues|brazilian|brasileiro|pt[-\s](?:br|pt))\b')),
-    ('zh', re.compile(r'\b(chinese|mandarin|cantonese|chino|simplified|traditional)\b')),
-    ('ru', re.compile(r'\b(russian|ruso)\b')),
-    ('hi', re.compile(r'\b(hindi)\b')),
-    ('th', re.compile(r'\b(thai|tailandes)\b')),
-    ('tr', re.compile(r'\b(turkish|turco)\b')),
-    ('ar', re.compile(r'\b(arabic|arabe)\b')),
-    ('pl', re.compile(r'\b(polish|polaco|polski)\b')),
-    ('nl', re.compile(r'\b(dutch|nederlands|holandes)\b')),
-    ('sv', re.compile(r'\b(swedish|svenska|sueco)\b')),
-    ('da', re.compile(r'\b(danish|dansk|danes)\b')),
-    ('no', re.compile(r'\b(norwegian|norsk|noruego)\b')),
-    ('fi', re.compile(r'\b(finnish|suomi|fines)\b')),
-]
+from lib.languages import LANG_MAP, NAME_LANG_PATTERNS, UNKNOWN_LANG_CODES
 
 # Region aliases normalized per base language
 REGION_ALIASES = {
@@ -187,14 +117,18 @@ def _fold_words(text):
 
 
 def normalize_lang(raw_lang, track_name=''):
-    """Return canonical ISO 639-1 code (e.g. 'en', 'es', 'ja') or '' if unknown."""
+    """Return canonical ISO 639-1 code (or ISO 639-3 passthrough) or '' if unknown."""
     raw = _fold(raw_lang)
-    if raw and raw not in ('und', 'unk', 'unknown', 'xxx', 'none', 'mul'):
+    if raw and raw not in UNKNOWN_LANG_CODES:
         if raw in LANG_MAP:
             return LANG_MAP[raw]
         base = re.split(r'[-_\s/]', raw)[0]
-        if base in LANG_MAP:
-            return LANG_MAP[base]
+        if base and base not in UNKNOWN_LANG_CODES:
+            if base in LANG_MAP:
+                return LANG_MAP[base]
+            # Passthrough valid 2-letter or 3-letter ISO 639-3 codes (e.g. 'ast', 'gsw', 'nan')
+            if len(base) in (2, 3) and base.isascii() and base.isalpha():
+                return base
 
     name = _fold_words(track_name)
     if name:
@@ -206,11 +140,11 @@ def normalize_lang(raw_lang, track_name=''):
 
 def parse_lang_tag(spec):
     """
-    Parse a user-configured language tag such as 'es-419', 'es-MX', 'pt-br', 'en', or '*'.
+    Parse a user-configured language tag such as 'es-419', 'es-MX', 'pt-br', 'de-at', 'ast', 'en', or '*'.
     Returns (base_lang, normalized_region). Region is '' if none specified.
     """
     raw = _fold(spec)
-    if not raw:
+    if not raw or raw in UNKNOWN_LANG_CODES:
         return '', ''
     if raw in ('*', 'any', 'all'):
         return '*', ''
@@ -221,7 +155,7 @@ def parse_lang_tag(spec):
 
     base = LANG_MAP.get(parts[0], '')
     if not base:
-        if len(parts[0]) == 2 and parts[0].isalpha():
+        if parts[0] not in UNKNOWN_LANG_CODES and len(parts[0]) in (2, 3) and parts[0].isascii() and parts[0].isalpha():
             base = parts[0]
         else:
             return '', ''
@@ -329,10 +263,13 @@ def classify_stream_region(stream, base_lang):
             return 'gb'
         return ''
 
-    # Generic BCP-47 region fallback (e.g. 'de-at', 'nl-be')
+    # Generic BCP-47 region fallback (e.g. 'de-at', 'nl-be', 'ar-eg', 'en-au', 'ast-es')
     parts = [p for p in re.split(r'[-_]', raw_lang) if p]
-    if len(parts) >= 2 and LANG_MAP.get(parts[0]) == base_lang:
-        return parts[1]
+    if len(parts) >= 2:
+        tag_base = LANG_MAP.get(parts[0], parts[0] if len(parts[0]) in (2, 3) and parts[0].isalpha() else '')
+        if tag_base == base_lang:
+            aliases = REGION_ALIASES.get(base_lang, {})
+            return aliases.get(parts[1], parts[1])
     return ''
 
 

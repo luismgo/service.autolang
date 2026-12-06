@@ -44,6 +44,58 @@ class TestLanguageParsing(unittest.TestCase):
         self.assertEqual(classify_stream_region({'language': 'por', 'name': 'Brazilian Portuguese'}, 'pt'), 'br')
         self.assertEqual(classify_stream_region({'language': 'fre', 'name': 'VFQ 5.1'}, 'fr'), 'ca')
         self.assertEqual(classify_stream_region({'language': 'chi', 'name': 'Traditional Chinese'}, 'zh'), 'hant')
+        self.assertEqual(classify_stream_region({'language': 'de-AT', 'name': ''}, 'de'), 'at')
+        self.assertEqual(classify_stream_region({'language': 'nl-BE', 'name': ''}, 'nl'), 'be')
+
+    def test_full_iso_639_1_and_iso_639_3_passthrough(self):
+        from lib.languages import ISO_639_1_DATA
+        self.assertEqual(len(ISO_639_1_DATA), 184)
+        # ISO 639-2/T & 2/B codes across world languages
+        self.assertEqual(normalize_lang('kat'), 'ka')
+        self.assertEqual(normalize_lang('geo'), 'ka')
+        self.assertEqual(normalize_lang('lit'), 'lt')
+        self.assertEqual(normalize_lang('slv'), 'sl')
+        self.assertEqual(normalize_lang('eus'), 'eu')
+        self.assertEqual(normalize_lang('baq'), 'eu')
+        self.assertEqual(normalize_lang('cym'), 'cy')
+        self.assertEqual(normalize_lang('wel'), 'cy')
+        self.assertEqual(normalize_lang('hye'), 'hy')
+        self.assertEqual(normalize_lang('arm'), 'hy')
+        self.assertEqual(normalize_lang('mya'), 'my')
+        self.assertEqual(normalize_lang('bur'), 'my')
+        self.assertEqual(normalize_lang('swa'), 'sw')
+        self.assertEqual(normalize_lang('urd'), 'ur')
+        self.assertEqual(normalize_lang('afr'), 'af')
+        # Free-text track name inference when tag is 'und'
+        self.assertEqual(normalize_lang('und', 'Georgian Full'), 'ka')
+        self.assertEqual(normalize_lang('und', 'Lithuanian'), 'lt')
+        self.assertEqual(normalize_lang('und', 'Ukrainian'), 'uk')
+        self.assertEqual(normalize_lang('und', 'Swahili'), 'sw')
+        self.assertEqual(normalize_lang('und', 'Basque (Euskera)'), 'eu')
+        # ISO 639-3 passthrough (languages without ISO 639-1 code)
+        self.assertEqual(normalize_lang('ast'), 'ast')
+        self.assertEqual(normalize_lang('gsw'), 'gsw')
+        self.assertEqual(parse_lang_tag('ast-ES'), ('ast', 'es'))
+        self.assertEqual(normalize_lang('zxx'), '')
+
+    def test_generic_bcp47_and_iso639_3_subtitle_selection(self):
+        rules = [
+            {'when_audio': ['*'], 'action': 'select', 'languages': ['de-at', 'de', 'ast']},
+        ]
+        subs = [
+            {'index': 0, 'language': 'de', 'name': 'German'},
+            {'index': 1, 'language': 'de-AT', 'name': 'Austrian German'},
+            {'index': 2, 'language': 'ast', 'name': 'Asturian'},
+        ]
+        action, sub, reason = select_subtitle_stream(subs, 'en', rules)
+        self.assertEqual(action, 'enable')
+        self.assertEqual(sub['index'], 1)
+        self.assertEqual(reason, 'de-at_full')
+
+        action, sub, reason = select_subtitle_stream([subs[2]], 'en', rules)
+        self.assertEqual(action, 'enable')
+        self.assertEqual(sub['index'], 2)
+        self.assertEqual(reason, 'ast_full')
 
 
 class TestAudioSelection(unittest.TestCase):

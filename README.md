@@ -9,7 +9,9 @@ Works with local libraries, Jellyfin for Kodi, Plex/Emby, and streaming addons (
 - **Original audio detection**: Resolves the movie or TV show's `original_language` via TMDB (using TMDB, IMDb, TVDB IDs, or title + year) with local JSON caching, plus MKV `isoriginal` flag fallback.
 - **Smart audio scoring**: Automatically avoids commentary and audio description (AD) tracks, and prefers higher-quality codecs (TrueHD/Atmos > DTS-HD MA > EAC3/DTS > AC3 > AAC) and higher channel counts.
 - **Conditional subtitle rules**: Pick different subtitle languages, SDH preferences, forced-only tracks, or disable subtitles depending on the active audio language.
-- **Regional variant awareness**: Distinguish between `es-419` (Latin America) vs `es-es` (Spain), `pt-br` vs `pt-pt`, `fr-ca` (VFQ) vs `fr-fr` (VFF), `zh-hans` vs `zh-hant`, and `en-us` vs `en-gb`.
+- **Full language support**: Recognizes all 184 ISO 639-1 languages (plus ISO 639-2/B & T codes, free-text track names, and passthrough for ISO 639-3 codes like `ast` or `gsw`).
+- **Regional variant awareness**: Built-in track-name heuristics for `es-419` vs `es-es`, `pt-br` vs `pt-pt`, `fr-ca` (VFQ) vs `fr-fr` (VFF), `zh-hans` vs `zh-hant`, and `en-us` vs `en-gb`, plus generic BCP-47 tag matching for any language (e.g. `de-at`, `nl-be`, `ar-eg`, `en-au`).
+- **Localized Kodi UI**: Settings available in English, Spanish, Brazilian Portuguese, French, and German.
 - **Advanced `rules.json` support**: Drop a `rules.json` file in `addon_data/service.autolang/` for unlimited conditional rules.
 - **Zero external dependencies**: Uses only Python's standard library and Kodi's built-in APIs.
 
@@ -55,7 +57,7 @@ Configure up to 3 **Conditional Rules** (evaluated in order) plus a **Default Ru
 | `zh-hant` (or `zh-tw`) | Traditional Chinese |
 | `en-us` / `en-gb` | US / UK English |
 
-Use the base code (e.g. `es`, `pt`, `fr`) to match generic tracks or any unlisted regional variant.
+Use the base code (e.g. `es`, `pt`, `fr`) to match generic tracks or any unlisted regional variant. Any standard BCP-47 regional tag (such as `de-at`, `nl-be`, `ar-eg`, `en-au`) and any 3-letter ISO 639-3 code (such as `ast`, `gsw`) also work automatically.
 
 ## Common Examples
 

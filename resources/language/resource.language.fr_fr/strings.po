@@ -1,0 +1,175 @@
+# Kodi Media Center language file
+# Addon Name: AutoLang - Original Audio & Conditional Subtitles
+# Addon id: service.autolang
+msgid ""
+msgstr ""
+"Project-Id-Version: service.autolang\n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+"Language: fr_FR\n"
+"Plural-Forms: nplurals=2; plural=(n > 1);\n"
+
+msgctxt "#30001"
+msgid "General"
+msgstr "Général"
+
+msgctxt "#30010"
+msgid "Enable automatic track selection"
+msgstr "Activer la sélection automatique des pistes"
+
+msgctxt "#30011"
+msgid "Enable automatic audio selection"
+msgstr "Activer la sélection automatique de l'audio"
+
+msgctxt "#30012"
+msgid "Enable conditional subtitle selection"
+msgstr "Activer la sélection conditionnelle des sous-titres"
+
+msgctxt "#30013"
+msgid "Show notification when switching tracks"
+msgstr "Afficher une notification lors du changement de piste"
+
+msgctxt "#30014"
+msgid "Verbose logging in kodi.log"
+msgstr "Journalisation détaillée dans kodi.log"
+
+msgctxt "#30100"
+msgid "Audio"
+msgstr "Audio"
+
+msgctxt "#30101"
+msgid "Audio selection mode"
+msgstr "Mode de sélection audio"
+
+msgctxt "#30102"
+msgid "Original language (TMDB / metadata)"
+msgstr "Langue originale (TMDB / métadonnées)"
+
+msgctxt "#30103"
+msgid "Preferred language list"
+msgstr "Liste des langues préférées"
+
+msgctxt "#30104"
+msgid "Disabled"
+msgstr "Désactivé"
+
+msgctxt "#30105"
+msgid "Preferred audio languages (e.g. es-419,es,en)"
+msgstr "Langues audio préférées (ex. fr-fr,fr,en)"
+
+msgctxt "#30106"
+msgid "Fallback audio languages (when original is unavailable)"
+msgstr "Langues audio de secours (si l'originale est absente)"
+
+msgctxt "#30107"
+msgid "Avoid commentary tracks"
+msgstr "Éviter les pistes de commentaires"
+
+msgctxt "#30108"
+msgid "Avoid audio description (AD) tracks"
+msgstr "Éviter l'audiodescription (AD)"
+
+msgctxt "#30109"
+msgid "Prefer highest codec and channel count"
+msgstr "Préférer le meilleur codec et le plus de canaux"
+
+msgctxt "#30200"
+msgid "Subtitles"
+msgstr "Sous-titres"
+
+msgctxt "#30201"
+msgid "Default rule (for any other audio language)"
+msgstr "Règle par défaut (pour toute autre langue audio)"
+
+msgctxt "#30202"
+msgid "Conditional rule 1"
+msgstr "Règle conditionnelle 1"
+
+msgctxt "#30203"
+msgid "Conditional rule 2"
+msgstr "Règle conditionnelle 2"
+
+msgctxt "#30204"
+msgid "Conditional rule 3"
+msgstr "Règle conditionnelle 3"
+
+msgctxt "#30210"
+msgid "Action"
+msgstr "Action"
+
+msgctxt "#30211"
+msgid "Subtitle language priority (e.g. es-419,es,es-es,en)"
+msgstr "Priorité des sous-titres (ex. fr-fr,fr,en)"
+
+msgctxt "#30212"
+msgid "SDH / Hearing Impaired preference"
+msgstr "Préférence SDH / malentendants"
+
+msgctxt "#30213"
+msgid "Allow forced subtitle fallback if no full track exists"
+msgstr "Autoriser les sous-titres forcés si aucune piste complète n'existe"
+
+msgctxt "#30214"
+msgid "When no subtitle matches"
+msgstr "Si aucun sous-titre ne correspond"
+
+msgctxt "#30215"
+msgid "When audio language is (comma-separated, e.g. en)"
+msgstr "Quand la langue audio est (séparées par virgules, ex. en)"
+
+msgctxt "#30220"
+msgid "Select subtitle"
+msgstr "Sélectionner un sous-titre"
+
+msgctxt "#30221"
+msgid "Forced subtitles only"
+msgstr "Sous-titres forcés uniquement"
+
+msgctxt "#30222"
+msgid "Disable subtitles"
+msgstr "Désactiver les sous-titres"
+
+msgctxt "#30230"
+msgid "Prefer SDH"
+msgstr "Préférer SDH"
+
+msgctxt "#30231"
+msgid "Prefer standard (avoid SDH)"
+msgstr "Préférer standard (éviter SDH)"
+
+msgctxt "#30232"
+msgid "No preference"
+msgstr "Aucune préférence"
+
+msgctxt "#30240"
+msgid "Keep Kodi default"
+msgstr "Conserver le choix de Kodi"
+
+msgctxt "#30241"
+msgid "Disable subtitles"
+msgstr "Désactiver les sous-titres"
+
+msgctxt "#30400"
+msgid "Advanced"
+msgstr "Avancé"
+
+msgctxt "#30401"
+msgid "TMDB API Key (optional, free at themoviedb.org)"
+msgstr "Clé API TMDB (facultative, gratuite sur themoviedb.org)"
+
+msgctxt "#30402"
+msgid "Auto-detect TMDB API Key from installed addons"
+msgstr "Détecter automatiquement la clé TMDB depuis d'autres extensions"
+
+msgctxt "#30403"
+msgid "Load custom rules.json from addon_data if present"
+msgstr "Charger rules.json personnalisé depuis addon_data si présent"
+
+msgctxt "#30404"
+msgid "Initial delay after playback starts (ms)"
+msgstr "Délai initial au démarrage de la lecture (ms)"
+
+msgctxt "#30405"
+msgid "Delayed verification check (ms, 0 to disable)"
+msgstr "Vérification différée (ms, 0 pour désactiver)"
