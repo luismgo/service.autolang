@@ -13,7 +13,6 @@
         <license>MIT</license>
         <source>https://github.com/luismgo/service.autolang</source>
         <website>https://github.com/luismgo/service.autolang</website>
-        <issues>https://github.com/luismgo/service.autolang/issues</issues>
         <news>v2.0.0: Fully configurable audio modes, conditional subtitle rules, regional language variants, localization (EN/ES), and optional rules.json support.</news>
     </extension>
 </addon>

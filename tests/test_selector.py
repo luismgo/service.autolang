@@ -38,6 +38,7 @@ class TestLanguageParsing(unittest.TestCase):
     def test_regional_variant_classification(self):
         self.assertEqual(classify_spanish_variant({'language': 'es-419', 'name': ''}), 'latam')
         self.assertEqual(classify_spanish_variant({'language': 'spa', 'name': 'Spanish (Latin America)'}), 'latam')
+        self.assertEqual(classify_spanish_variant({'language': 'spa', 'name': 'CR_Spanish(Latin_America)'}), 'latam')
         self.assertEqual(classify_spanish_variant({'language': 'spa', 'name': 'Castellano'}), 'spain')
         self.assertEqual(classify_spanish_variant({'language': 'spa', 'name': 'Spanish'}), 'generic')
         self.assertEqual(classify_stream_region({'language': 'por', 'name': 'Brazilian Portuguese'}, 'pt'), 'br')
@@ -86,6 +87,24 @@ class TestAudioSelection(unittest.TestCase):
         stream, lang, reason = select_audio_stream(streams, original_lang='ja', audio_config={'mode': 'disabled'})
         self.assertIsNone(stream)
         self.assertEqual(reason, 'audio_disabled')
+
+    def test_dd_plus_beats_ac3_and_commentary_only_original_falls_back(self):
+        streams = [
+            {'index': 0, 'language': 'eng', 'name': 'English AC3 5.1', 'codec': 'ac3', 'channels': 6},
+            {'index': 1, 'language': 'eng', 'name': 'English DD+ 5.1', 'codec': '', 'channels': 6},
+        ]
+        stream, _, _ = select_audio_stream(streams, original_lang='en')
+        self.assertEqual(stream['index'], 1)
+
+        # If original language track is only commentary, fall back to clean fallback language
+        mixed = [
+            {'index': 0, 'language': 'jpn', 'name': 'Director Commentary', 'codec': 'aac', 'channels': 2},
+            {'index': 1, 'language': 'eng', 'name': 'English 5.1', 'codec': 'eac3', 'channels': 6},
+        ]
+        stream, lang, reason = select_audio_stream(mixed, original_lang='ja', audio_config={'fallback_languages': 'en'})
+        self.assertEqual(stream['index'], 1)
+        self.assertEqual(lang, 'en')
+        self.assertEqual(reason, 'matched_fallback_audio:en')
 
 
 class TestSubtitleSelection(unittest.TestCase):
@@ -192,6 +211,32 @@ class TestSubtitleSelection(unittest.TestCase):
         self.assertEqual(action, 'enable')
         self.assertEqual(sub['index'], 1)
         self.assertEqual(reason, 'pt-br_full')
+
+    def test_commentary_subtitles_never_enabled_and_hindi_not_sdh(self):
+        rules = [
+            {'when_audio': ['*'], 'action': 'select', 'languages': ['en'], 'allow_forced_fallback': True},
+        ]
+        subs = [{'index': 0, 'language': 'eng', 'name': 'Director Commentary'}]
+        action, sub, _ = select_subtitle_stream(subs, 'ja', rules)
+        self.assertEqual(action, 'keep')
+        self.assertIsNone(sub)
+
+        # Hindi track named 'hi - Hindi' should NOT be classified as SDH
+        hindi_rules = [
+            {'when_audio': ['*'], 'action': 'select', 'languages': ['hi'], 'sdh': 'prefer'},
+        ]
+        hindi_subs = [
+            {'index': 0, 'language': 'hin', 'name': 'hi - Hindi'},
+            {'index': 1, 'language': 'hin', 'name': 'Hindi SDH'},
+        ]
+        action, sub, reason = select_subtitle_stream(hindi_subs, 'en', hindi_rules)
+        self.assertEqual(sub['index'], 1)
+        self.assertEqual(reason, 'hi_sdh')
+
+        # forced_only with empty subtitles consistently returns disable
+        action, sub, _ = select_subtitle_stream([], 'en', [{'when_audio': ['en'], 'action': 'forced_only', 'languages': ['en']}])
+        self.assertEqual(action, 'disable')
+        self.assertIsNone(sub)
 
 
 if __name__ == '__main__':

@@ -60,6 +60,19 @@ class TestOriginalLanguageResolver(unittest.TestCase):
             )
             self.assertEqual(resolver._get_api_key(), 'helper_key_123')
 
+    def test_known_media_type_does_not_cross_query_opposite_namespace(self):
+        with tempfile.TemporaryDirectory() as tmpdir:
+            resolver = OriginalLanguageResolver(cache_path=os.path.join(tmpdir, 'cache.json'), custom_api_key='fake')
+            called_paths = []
+
+            def fake_http(path, params):
+                called_paths.append(path)
+                return None
+
+            with patch.object(resolver, '_http_get_json', side_effect=fake_http):
+                self.assertEqual(resolver.resolve(media_type='tv', tmdb_id='12345'), '')
+            self.assertEqual(called_paths, ['/tv/12345'])
+
 
 if __name__ == '__main__':
     unittest.main()

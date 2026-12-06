@@ -1,6 +1,7 @@
 {
   "audio": {
     "mode": "original",
+    "preferred_languages": [],
     "fallback_languages": ["en"],
     "avoid_commentary": true,
     "avoid_audio_description": true,

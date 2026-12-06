@@ -50,15 +50,16 @@ LANG_MAP = {
 }
 
 # Longer/safer keywords for inferring language from free-text track name when tag is 'und'/empty
+# Note: _fold_words() replaces underscores with spaces so Crunchyroll/scene names match cleanly.
 NAME_LANG_PATTERNS = [
-    ('es', re.compile(r'\b(spanish|espanol|castellano|castilian|latino|latam|latin\s*american?|es[-_](?:419|mx|la|es|ar|co|cl))\b')),
-    ('en', re.compile(r'\b(english|ingles|en[-_](?:us|gb|uk|ca|au))\b')),
+    ('es', re.compile(r'\b(spanish|espanol|castellano|castilian|latino|latam|latin\s*american?|es[-\s](?:419|mx|la|es|ar|co|cl))\b')),
+    ('en', re.compile(r'\b(english|ingles|en[-\s](?:us|gb|uk|ca|au))\b')),
     ('ja', re.compile(r'\b(japanese|japones|nihongo)\b')),
     ('ko', re.compile(r'\b(korean|coreano)\b')),
     ('fr', re.compile(r'\b(french|frances|francais|vff|vfq|vfi)\b')),
     ('de', re.compile(r'\b(german|aleman|deutsch)\b')),
     ('it', re.compile(r'\b(italian|italiano)\b')),
-    ('pt', re.compile(r'\b(portuguese|portugues|brazilian|brasileiro|pt[-_](?:br|pt))\b')),
+    ('pt', re.compile(r'\b(portuguese|portugues|brazilian|brasileiro|pt[-\s](?:br|pt))\b')),
     ('zh', re.compile(r'\b(chinese|mandarin|cantonese|chino|simplified|traditional)\b')),
     ('ru', re.compile(r'\b(russian|ruso)\b')),
     ('hi', re.compile(r'\b(hindi)\b')),
@@ -115,15 +116,18 @@ RE_FORCED = re.compile(
 )
 RE_NON_SDH = re.compile(r'\b(non|no)[-\s]*(?:sdh|hi|cc)\b')
 RE_SDH = re.compile(
-    r'\b(sdh|hi|cc|hearing\s*impaired|hard\s*of\s*hearing|deaf|closed\s*captions?|'
+    r'\b(sdh|cc|hearing\s*impaired|hard\s*of\s*hearing|deaf|closed\s*captions?|'
     r'sordos|discapacidad\s*auditiva)\b'
 )
+# Match HI separately so lowercase ISO 639-1 'hi' (Hindi) does not false-positive
+RE_SDH_HI_STRICT = re.compile(r'(?:^|[\s\-_/\(\[])HI(?:$|[\s\-_/\)\]])')
+RE_SDH_HI_BRACKETED = re.compile(r'[\(\[]hi[\)\]]')
 
 # Regional variant detection patterns for stream tags and names
 RE_ES_LATAM_TAG = re.compile(r'^(?:es|spa)[-_](?:419|la|lat|latam|mx|ar|co|cl|pe|ve|ec|gt|uy|py|bo|cr|pa|do|sv|hn|ni|pr|us|xl)\b')
 RE_ES_SPAIN_TAG = re.compile(r'^(?:es|spa)[-_](?:es|eu|ib)\b')
 RE_ES_LATAM_NAME = re.compile(
-    r'(\blatin(?:o|a|oamerica|oamericano|oamericana|\s*american?)?\b|'
+    r'(\blatin(?:o|a|oamerica|oamericano|oamericana|\s+american?)?\b|'
     r'\blatam\b|\b419\b|\bmexic(?:o|an|ano|ana)?\b|\bmx\b|'
     r'\bamerica(?:n|s|no)?\b|\bhispan(?:o|ic|oamerica)?\b|\bneutral\b|'
     r'\bsudam|\bcentroam|\bargentin|\bcolombi|\bchile|'
@@ -131,41 +135,41 @@ RE_ES_LATAM_NAME = re.compile(
 )
 RE_ES_LATAM_UPPER_LA = re.compile(r'(?:^|[\s\-_/])LA(?:$|[\s\-_/])')
 RE_ES_SPAIN_NAME = re.compile(
-    r'\b(castellano|castilian|spain|espana|european|europeo|iberic[oa]?|peninsular|es[-_]es|spa[-_]es)\b'
+    r'\b(castellano|castilian|spain|espana|european|europeo|iberic[oa]?|peninsular|es[-\s]es|spa[-\s]es)\b'
 )
 
 RE_PT_BR_TAG = re.compile(r'^(?:pt|por)[-_](?:br|pb)\b')
 RE_PT_PT_TAG = re.compile(r'^(?:pt|por)[-_](?:pt|eu)\b')
-RE_PT_BR_NAME = re.compile(r'\b(brazil(?:ian)?|brasil(?:eiro|eira)?|pt[-_]br|pob)\b')
-RE_PT_PT_NAME = re.compile(r'\b(portugal|european|europeu|iberic[oa]?|pt[-_]pt)\b')
+RE_PT_BR_NAME = re.compile(r'\b(brazil(?:ian)?|brasil(?:eiro|eira)?|pt[-\s]br|pob)\b')
+RE_PT_PT_NAME = re.compile(r'\b(portugal|european|europeu|iberic[oa]?|pt[-\s]pt)\b')
 
 RE_FR_CA_TAG = re.compile(r'^(?:fr|fra|fre)[-_](?:ca|qc)\b')
 RE_FR_FR_TAG = re.compile(r'^(?:fr|fra|fre)[-_](?:fr|eu)\b')
-RE_FR_CA_NAME = re.compile(r'\b(vfq|quebec(?:ois)?|canad(?:ian|ien|a)|fr[-_]ca)\b')
-RE_FR_FR_NAME = re.compile(r'\b(vff|truefrench|france|metropolitan|european|fr[-_]fr)\b')
+RE_FR_CA_NAME = re.compile(r'\b(vfq|quebec(?:ois)?|canad(?:ian|ien|a)|fr[-\s]ca)\b')
+RE_FR_FR_NAME = re.compile(r'\b(vff|truefrench|france|metropolitan|european|fr[-\s]fr)\b')
 
 RE_ZH_HANS_TAG = re.compile(r'^(?:zh|zho|chi|cmn)[-_](?:hans|cn|sg|chs)\b')
 RE_ZH_HANT_TAG = re.compile(r'^(?:zh|zho|chi|yue)[-_](?:hant|tw|hk|mo|cht)\b')
-RE_ZH_HANS_NAME = re.compile(r'\b(simplified|hans|chs|gb|mainland|zh[-_]cn)\b')
-RE_ZH_HANT_NAME = re.compile(r'\b(traditional|hant|cht|big5|taiwan|hong\s*kong|zh[-_]tw|zh[-_]hk)\b')
+RE_ZH_HANS_NAME = re.compile(r'\b(simplified|hans|chs|gb|mainland|zh[-\s]cn)\b')
+RE_ZH_HANT_NAME = re.compile(r'\b(traditional|hant|cht|big5|taiwan|hong\s*kong|zh[-\s]tw|zh[-\s]hk)\b')
 
 RE_EN_US_TAG = re.compile(r'^(?:en|eng)[-_]us\b')
 RE_EN_GB_TAG = re.compile(r'^(?:en|eng)[-_](?:gb|uk)\b')
-RE_EN_US_NAME = re.compile(r'\b(american|us\s+english|en[-_]us)\b')
-RE_EN_GB_NAME = re.compile(r'\b(british|uk\s+english|en[-_](?:gb|uk))\b')
+RE_EN_US_NAME = re.compile(r'\b(american|us\s+english|en[-\s]us)\b')
+RE_EN_GB_NAME = re.compile(r'\b(british|uk\s+english|en[-\s](?:gb|uk))\b')
 
 CODEC_PATTERNS = [
-    (re.compile(r'\b(truehd|atmos)\b'), 60),
-    (re.compile(r'\b(dts[-\s]*hd\s*ma|dtshd_ma)\b'), 55),
-    (re.compile(r'\b(dts[-\s]*hd|dtshd_hra|flac)\b'), 50),
-    (re.compile(r'\b(lpcm|pcm)\b'), 48),
-    (re.compile(r'\b(eac3|e-ac3|dd\+|ddp)\b'), 40),
-    (re.compile(r'\bdts\b'), 38),
-    (re.compile(r'\b(ac3|dd)\b'), 30),
-    (re.compile(r'\bopus\b'), 25),
-    (re.compile(r'\baac\b'), 20),
-    (re.compile(r'\bvorbis\b'), 15),
-    (re.compile(r'\bmp3\b'), 10),
+    (re.compile(r'(?<![a-z0-9])(truehd|atmos)(?![a-z0-9])'), 60),
+    (re.compile(r'(?<![a-z0-9])(dts[-\s]*hd\s*ma|dtshd[\s_-]*ma)(?![a-z0-9])'), 55),
+    (re.compile(r'(?<![a-z0-9])(dts[-\s]*hd|dtshd[\s_-]*hra|flac)(?![a-z0-9])'), 50),
+    (re.compile(r'(?<![a-z0-9])(lpcm|pcm)(?![a-z0-9])'), 48),
+    (re.compile(r'(?<![a-z0-9])(eac3|e-ac3|dd\+|ddp)(?![a-z0-9])'), 40),
+    (re.compile(r'(?<![a-z0-9])dts(?![a-z0-9])'), 38),
+    (re.compile(r'(?<![a-z0-9])(ac3|dd)(?![a-z0-9+])'), 30),
+    (re.compile(r'(?<![a-z0-9])opus(?![a-z0-9])'), 25),
+    (re.compile(r'(?<![a-z0-9])aac(?![a-z0-9])'), 20),
+    (re.compile(r'(?<![a-z0-9])vorbis(?![a-z0-9])'), 15),
+    (re.compile(r'(?<![a-z0-9])mp3(?![a-z0-9])'), 10),
 ]
 
 
@@ -175,6 +179,11 @@ def _fold(text):
     norm = unicodedata.normalize('NFKD', str(text))
     ascii_str = ''.join(ch for ch in norm if not unicodedata.combining(ch))
     return ascii_str.lower().strip()
+
+
+def _fold_words(text):
+    """Fold text and replace underscores with spaces so word-boundary regexes match scene/anime track names."""
+    return _fold(text).replace('_', ' ')
 
 
 def normalize_lang(raw_lang, track_name=''):
@@ -187,7 +196,7 @@ def normalize_lang(raw_lang, track_name=''):
         if base in LANG_MAP:
             return LANG_MAP[base]
 
-    name = _fold(track_name)
+    name = _fold_words(track_name)
     if name:
         for code, pattern in NAME_LANG_PATTERNS:
             if pattern.search(name):
@@ -253,7 +262,7 @@ def classify_stream_region(stream, base_lang):
     """Return normalized regional variant (e.g. '419', 'es', 'br', 'pt', 'ca', 'fr', 'hans', 'hant') or ''."""
     raw_lang = _fold(stream.get('language', ''))
     raw_name = str(stream.get('name', '') or '')
-    name = _fold(raw_name)
+    name = _fold_words(raw_name)
 
     if base_lang == 'es':
         if RE_ES_LATAM_TAG.search(raw_lang):
@@ -338,33 +347,40 @@ def classify_spanish_variant(stream):
 
 
 def is_commentary(stream):
-    name = _fold(stream.get('name', ''))
+    name = _fold_words(stream.get('name', ''))
     return bool(RE_COMMENTARY.search(name))
 
 
 def is_audio_description(stream):
-    name = _fold(stream.get('name', ''))
+    name = _fold_words(stream.get('name', ''))
     return bool(stream.get('isimpaired')) or bool(RE_AUDIO_DESC.search(name))
 
 
 def is_forced_sub(stream):
     if stream.get('isforced'):
         return True
-    name = _fold(stream.get('name', ''))
+    name = _fold_words(stream.get('name', ''))
     return bool(RE_FORCED.search(name))
 
 
-def is_sdh_sub(stream):
+def is_sdh_sub(stream, base_lang=''):
     if stream.get('isimpaired'):
         return True
-    name = _fold(stream.get('name', ''))
+    raw_name = str(stream.get('name', '') or '')
+    name = _fold_words(raw_name)
     if RE_NON_SDH.search(name):
         return False
-    return bool(RE_SDH.search(name))
+    if RE_SDH.search(name):
+        return True
+    # Avoid misclassifying Hindi ('hi') tracks as Hearing Impaired ('HI')
+    if base_lang != 'hi':
+        if RE_SDH_HI_STRICT.search(raw_name) or RE_SDH_HI_BRACKETED.search(name):
+            return True
+    return False
 
 
 def _codec_score(stream):
-    text = '%s %s' % (_fold(stream.get('codec', '')), _fold(stream.get('name', '')))
+    text = '%s %s' % (_fold_words(stream.get('codec', '')), _fold_words(stream.get('name', '')))
     for pattern, val in CODEC_PATTERNS:
         if pattern.search(text):
             return val
@@ -439,7 +455,7 @@ def select_audio_stream(audiostreams, original_lang=None, audio_config=None):
     preferred_list = parse_lang_list(cfg.get('preferred_languages', ''))
     fallback_list = parse_lang_list(cfg.get('fallback_languages', ''))
 
-    def pick_from_priority(prio_list, reason_prefix):
+    def pick_from_priority(prio_list, reason_prefix, require_clean=False):
         if not prio_list:
             return None
         candidates = []
@@ -453,7 +469,8 @@ def select_audio_stream(audiostreams, original_lang=None, audio_config=None):
                 continue
             p_idx, exact_flag, tag = ranked
             score = _audio_score(s, avoid_comm, avoid_ad, prefer_hq)
-            # Keep commentary/AD penalty as top priority so we never pick commentary over a clean fallback
+            if require_clean and score[0] < 0:
+                continue
             candidates.append(((score[0], -p_idx, exact_flag) + score[1:], s, base, tag))
         if not candidates:
             return None
@@ -462,22 +479,21 @@ def select_audio_stream(audiostreams, original_lang=None, audio_config=None):
         return best, base, '%s:%s' % (reason_prefix, tag)
 
     if mode == 'preferred':
-        picked = pick_from_priority(preferred_list, 'matched_preferred_audio')
+        picked = pick_from_priority(preferred_list, 'matched_preferred_audio', require_clean=True)
         if picked:
             return picked
 
-    # 'original' mode (and fallback when preferred mode finds no match)
+    # 'original' mode (and fallback when preferred mode finds no clean match)
     target = normalize_lang(original_lang) if original_lang else ''
     if mode == 'original' and target:
-        # If the user listed regional variants for the target language in fallback/preferred, honor them
         target_prio = [(b, r) for (b, r) in (preferred_list + fallback_list) if b == target]
         if (target, '') not in target_prio:
             target_prio.append((target, ''))
-        picked = pick_from_priority(target_prio, 'matched_original_lang')
+        picked = pick_from_priority(target_prio, 'matched_original_lang', require_clean=True)
         if picked:
             return picked
 
-    # Fallback: MKV/container 'isoriginal' flag
+    # Fallback: MKV/container 'isoriginal' flag (clean only)
     flagged = [
         s for s in audiostreams
         if s.get('isoriginal')
@@ -489,13 +505,13 @@ def select_audio_stream(audiostreams, original_lang=None, audio_config=None):
         lang = normalize_lang(best.get('language', ''), best.get('name', ''))
         return best, lang, 'matched_isoriginal_flag'
 
-    # Fallback: user's fallback language priority list
+    # Fallback: user's fallback language priority list (clean only)
     if fallback_list:
-        picked = pick_from_priority(fallback_list, 'matched_fallback_audio')
+        picked = pick_from_priority(fallback_list, 'matched_fallback_audio', require_clean=True)
         if picked:
             return picked
 
-    # Final fallback: default non-commentary stream (or first non-commentary)
+    # Final fallback: default non-commentary stream (or first stream if all are commentary/AD)
     clean = [
         s for s in audiostreams
         if not (avoid_comm and is_commentary(s))
@@ -539,7 +555,6 @@ def select_subtitle_stream(subtitles, audio_lang, subtitle_rules=None, audio_reg
       - action == 'keep': leave current subtitle state untouched
     """
     if subtitle_rules is None:
-        # Legacy default rules (for direct callers without explicit config)
         subtitle_rules = [
             {
                 'when_audio': ['en'],
@@ -569,11 +584,15 @@ def select_subtitle_stream(subtitles, audio_lang, subtitle_rules=None, audio_reg
 
     on_no_match = (rule.get('on_no_match') or 'keep').lower()
     if not subtitles:
-        return ('disable', None, 'no_subtitles_disable') if on_no_match == 'disable' else ('keep', None, 'no_subtitles')
+        if action == 'forced_only' or on_no_match == 'disable':
+            return 'disable', None, 'no_subtitles_disable'
+        return 'keep', None, 'no_subtitles'
 
     prio_list = parse_lang_list(rule.get('languages', ''))
     if not prio_list:
-        return ('disable', None, 'empty_languages_disable') if on_no_match == 'disable' else ('keep', None, 'empty_languages')
+        if action == 'forced_only' or on_no_match == 'disable':
+            return 'disable', None, 'empty_languages_disable'
+        return 'keep', None, 'empty_languages'
 
     sdh_pref = (rule.get('sdh') or 'avoid').lower()
     allow_forced_fallback = bool(rule.get('allow_forced_fallback', True))
@@ -592,17 +611,20 @@ def select_subtitle_stream(subtitles, audio_lang, subtitle_rules=None, audio_reg
         idx = sub.get('index', 0)
         forced = is_forced_sub(sub)
         comm = is_commentary(sub)
-        sdh = is_sdh_sub(sub)
+        sdh = is_sdh_sub(sub, base_lang=base)
         is_def = 1 if sub.get('isdefault') else 0
 
+        if comm:
+            continue
+
         if action == 'forced_only':
-            if not forced or comm:
+            if not forced:
                 continue
             tier = 100
             sdh_score = 0
             label = '%s_forced' % tag
         else:
-            if not forced and not comm:
+            if not forced:
                 tier = 100
                 if sdh_pref == 'prefer':
                     sdh_score = 1 if sdh else 0
@@ -613,18 +635,13 @@ def select_subtitle_stream(subtitles, audio_lang, subtitle_rules=None, audio_reg
                 else:
                     sdh_score = 0
                     label = '%s_full' % tag
-            elif forced and not comm and allow_forced_fallback:
+            elif allow_forced_fallback:
                 tier = 20
                 sdh_score = 0
                 label = '%s_forced_fallback' % tag
-            elif comm and allow_forced_fallback:
-                tier = 5
-                sdh_score = 0
-                label = '%s_commentary_fallback' % tag
             else:
                 continue
 
-        # Sort key: full > forced > commentary, then language priority order, exact region, SDH pref, default, index
         candidates.append(((tier, -p_idx, exact_flag, sdh_score, is_def, -idx), sub, label))
 
     if not candidates:

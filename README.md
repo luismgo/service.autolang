@@ -21,6 +21,8 @@ Works with local libraries, Jellyfin for Kodi, Plex/Emby, and streaming addons (
 
 ## Configuration (Kodi Settings)
 
+Out of the box, AutoLang selects the **original audio language** (falling back to English) and **standard English subtitles** (avoiding SDH). Open the addon settings to customize audio modes and conditional subtitle rules.
+
 ### Audio
 - **Audio selection mode**:
   - `Original language (TMDB / metadata)`: Picks the original language track, falling back to the container's `isoriginal` flag and then your fallback audio list.
@@ -68,7 +70,13 @@ Use the base code (e.g. `es`, `pt`, `fr`) to match generic tracks or any unliste
 - **Default rule**: Action: `Select subtitle`, Languages: `en`, SDH: `Prefer standard`
 
 ### 3. Unlimited rules via `rules.json`
-Create `special://profile/addon_data/service.autolang/rules.json` (see [`rules.example.json`](rules.example.json)):
+Create `rules.json` inside your Kodi `addon_data/service.autolang/` folder (see [`rules.example.json`](rules.example.json)):
+
+- **Windows**: `%APPDATA%\Kodi\userdata\addon_data\service.autolang\rules.json`
+- **Linux**: `~/.kodi/userdata/addon_data/service.autolang/rules.json`
+- **LibreELEC / CoreELEC**: `/storage/.kodi/userdata/addon_data/service.autolang/rules.json`
+- **Android / Nvidia Shield**: `/sdcard/Android/data/org.xbmc.kodi/files/.kodi/userdata/addon_data/service.autolang/rules.json`
+- **macOS**: `~/Library/Application Support/Kodi/userdata/addon_data/service.autolang/rules.json`
 
 ```json
 {

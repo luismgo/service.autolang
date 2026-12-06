@@ -64,6 +64,15 @@ class TestConfig(unittest.TestCase):
             self.assertEqual(cfg['rules_source'], 'settings')
             self.assertTrue(any('failed to load rules.json' in m for m in logs))
 
+    def test_auto_audio_false_and_empty_subtitle_rules_in_json(self):
+        with tempfile.TemporaryDirectory() as tmpdir:
+            rules_path = os.path.join(tmpdir, 'rules.json')
+            with open(rules_path, 'w', encoding='utf-8') as f:
+                json.dump({'audio': {'mode': 'original'}, 'subtitle_rules': []}, f)
+            cfg = build_config({'auto_audio': False, 'use_custom_rules_json': True}, rules_json_path=rules_path)
+            self.assertEqual(cfg['audio']['mode'], 'disabled')
+            self.assertEqual(cfg['subtitle_rules'], [])
+
 
 if __name__ == '__main__':
     unittest.main()

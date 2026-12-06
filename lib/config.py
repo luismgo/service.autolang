@@ -128,7 +128,7 @@ def build_config(settings, rules_json_path=None, log_fn=None):
         'auto_audio': auto_audio,
         'auto_subs': _as_bool(s.get('auto_subs'), True),
         'show_toast': _as_bool(s.get('show_toast'), False),
-        'debug_log': _as_bool(s.get('debug_log'), True),
+        'debug_log': _as_bool(s.get('debug_log'), False),
         'tmdb_api_key': str(s.get('tmdb_api_key', '') or '').strip(),
         'auto_detect_tmdb_key': _as_bool(s.get('auto_detect_tmdb_key'), True),
         'initial_delay_ms': _as_int(s.get('initial_delay_ms'), default=800, min_val=0, max_val=10000),
@@ -155,7 +155,7 @@ def build_config(settings, rules_json_path=None, log_fn=None):
 
             if isinstance(custom.get('audio'), dict):
                 ca = custom['audio']
-                if 'mode' in ca:
+                if 'mode' in ca and config['auto_audio']:
                     config['audio']['mode'] = _as_choice(ca['mode'], VALID_AUDIO_MODES, config['audio']['mode'])
                 for key in ('preferred_languages', 'fallback_languages'):
                     if key in ca:
@@ -174,8 +174,7 @@ def build_config(settings, rules_json_path=None, log_fn=None):
                     nr = _normalize_rule(item, default_on_no_match=default_nm)
                     if nr:
                         parsed_rules.append(nr)
-                if parsed_rules:
-                    config['subtitle_rules'] = parsed_rules
+                config['subtitle_rules'] = parsed_rules
 
             config['rules_source'] = 'rules.json'
             log('loaded custom rules from %s' % rules_json_path)

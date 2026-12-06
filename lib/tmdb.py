@@ -1,8 +1,10 @@
 # -*- coding: utf-8 -*-
 import json
 import os
+import pathlib
 import re
 import sqlite3
+import threading
 import urllib.error
 import urllib.parse
 import urllib.request
@@ -27,6 +29,7 @@ class OriginalLanguageResolver:
         self.custom_api_key = (custom_api_key or '').strip()
         self.auto_detect_api_key = bool(auto_detect_api_key)
         self.log = log_fn or (lambda msg: None)
+        self._lock = threading.Lock()
         self._cache = self._load_cache()
 
     def _load_cache(self):
@@ -43,23 +46,25 @@ class OriginalLanguageResolver:
     def _save_cache(self):
         if not self.cache_path:
             return
-        try:
-            parent = os.path.dirname(self.cache_path)
-            if parent and not os.path.isdir(parent):
-                os.makedirs(parent, exist_ok=True)
-            tmp_path = self.cache_path + '.tmp'
-            with open(tmp_path, 'w', encoding='utf-8') as f:
-                json.dump(self._cache, f, ensure_ascii=True, indent=2)
-            os.replace(tmp_path, self.cache_path)
-        except Exception as exc:
-            self.log('cache save failed: %s' % exc)
+        with self._lock:
+            try:
+                parent = os.path.dirname(self.cache_path)
+                if parent and not os.path.isdir(parent):
+                    os.makedirs(parent, exist_ok=True)
+                tmp_path = '%s.%d.tmp' % (self.cache_path, threading.get_ident())
+                with open(tmp_path, 'w', encoding='utf-8') as f:
+                    json.dump(dict(self._cache), f, ensure_ascii=True, indent=2)
+                os.replace(tmp_path, self.cache_path)
+            except Exception as exc:
+                self.log('cache save failed: %s' % exc)
 
     def _read_sqlite_setting(self, db_path, setting_id):
         if not db_path or not os.path.isfile(db_path):
             return ''
         con = None
         try:
-            con = sqlite3.connect('file:%s?mode=ro' % db_path, uri=True, timeout=2.0)
+            uri = pathlib.Path(db_path).resolve().as_uri() + '?mode=ro'
+            con = sqlite3.connect(uri, uri=True, timeout=2.0)
             row = con.execute(
                 'SELECT setting_value FROM settings WHERE setting_id = ? LIMIT 1',
                 (setting_id,),
@@ -180,9 +185,10 @@ class OriginalLanguageResolver:
         if title_str:
             cache_keys.append('title:%s:%s:%s' % (kind or 'any', title_str.lower(), year_str))
 
-        for key in cache_keys:
-            if key in self._cache and self._cache[key]:
-                return self._cache[key]
+        with self._lock:
+            for key in cache_keys:
+                if key in self._cache and self._cache[key]:
+                    return self._cache[key]
 
         api_key = self._get_api_key()
         if not api_key:
@@ -191,18 +197,15 @@ class OriginalLanguageResolver:
 
         lang = ''
 
-        # 1. Direct TMDB ID lookup
+        # 1. Direct TMDB ID lookup (never cross movie/tv namespaces when kind is known)
         if tmdb_str:
             endpoints = [kind] if kind else ['movie', 'tv']
-            if kind == 'movie':
-                endpoints.append('tv')
-            elif kind == 'tv':
-                endpoints.append('movie')
             for ep in endpoints:
                 data = self._http_get_json('/%s/%s' % (ep, tmdb_str), {'api_key': api_key})
                 if data and data.get('original_language'):
                     lang = str(data['original_language']).lower().strip()
-                    self._cache['%s:%s' % (ep, tmdb_str)] = lang
+                    with self._lock:
+                        self._cache['%s:%s' % (ep, tmdb_str)] = lang
                     break
 
         # 2. IMDb ID lookup (must start with 'tt')
@@ -239,8 +242,9 @@ class OriginalLanguageResolver:
                     break
 
         if lang:
-            for key in cache_keys:
-                self._cache[key] = lang
+            with self._lock:
+                for key in cache_keys:
+                    self._cache[key] = lang
             self._save_cache()
 
         return lang
