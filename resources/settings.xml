@@ -1,0 +1,278 @@
+<?xml version="1.0" encoding="utf-8" standalone="yes"?>
+<settings version="1">
+    <section id="service.autolang">
+        <category id="general" label="30001">
+            <group id="1" label="30001">
+                <setting id="enabled" type="boolean" label="30010">
+                    <default>true</default>
+                    <control type="toggle"/>
+                </setting>
+                <setting id="auto_audio" type="boolean" label="30011">
+                    <default>true</default>
+                    <control type="toggle"/>
+                </setting>
+                <setting id="auto_subs" type="boolean" label="30012">
+                    <default>true</default>
+                    <control type="toggle"/>
+                </setting>
+                <setting id="show_toast" type="boolean" label="30013">
+                    <default>false</default>
+                    <control type="toggle"/>
+                </setting>
+                <setting id="debug_log" type="boolean" label="30014">
+                    <default>false</default>
+                    <control type="toggle"/>
+                </setting>
+            </group>
+        </category>
+
+        <category id="audio" label="30100">
+            <group id="1" label="30100">
+                <setting id="audio_mode" type="string" label="30101">
+                    <default>original</default>
+                    <constraints>
+                        <options>
+                            <option label="30102">original</option>
+                            <option label="30103">preferred</option>
+                            <option label="30104">disabled</option>
+                        </options>
+                    </constraints>
+                    <control type="list" format="string"/>
+                </setting>
+                <setting id="audio_preferred_languages" type="string" label="30105">
+                    <default></default>
+                    <constraints>
+                        <allowempty>true</allowempty>
+                    </constraints>
+                    <control type="edit" format="string"/>
+                </setting>
+                <setting id="audio_fallback_languages" type="string" label="30106">
+                    <default>en</default>
+                    <constraints>
+                        <allowempty>true</allowempty>
+                    </constraints>
+                    <control type="edit" format="string"/>
+                </setting>
+                <setting id="audio_avoid_commentary" type="boolean" label="30107">
+                    <default>true</default>
+                    <control type="toggle"/>
+                </setting>
+                <setting id="audio_avoid_ad" type="boolean" label="30108">
+                    <default>true</default>
+                    <control type="toggle"/>
+                </setting>
+                <setting id="audio_prefer_hq" type="boolean" label="30109">
+                    <default>true</default>
+                    <control type="toggle"/>
+                </setting>
+            </group>
+        </category>
+
+        <category id="subtitles" label="30200">
+            <group id="1" label="30201">
+                <setting id="sub_default_action" type="string" label="30210">
+                    <default>select</default>
+                    <constraints>
+                        <options>
+                            <option label="30220">select</option>
+                            <option label="30221">forced_only</option>
+                            <option label="30222">off</option>
+                        </options>
+                    </constraints>
+                    <control type="list" format="string"/>
+                </setting>
+                <setting id="sub_default_languages" type="string" label="30211">
+                    <default>en</default>
+                    <constraints>
+                        <allowempty>true</allowempty>
+                    </constraints>
+                    <control type="edit" format="string"/>
+                </setting>
+                <setting id="sub_default_sdh" type="string" label="30212">
+                    <default>avoid</default>
+                    <constraints>
+                        <options>
+                            <option label="30230">prefer</option>
+                            <option label="30231">avoid</option>
+                            <option label="30232">any</option>
+                        </options>
+                    </constraints>
+                    <control type="list" format="string"/>
+                </setting>
+                <setting id="sub_allow_forced_fallback" type="boolean" label="30213">
+                    <default>true</default>
+                    <control type="toggle"/>
+                </setting>
+                <setting id="sub_on_no_match" type="string" label="30214">
+                    <default>keep</default>
+                    <constraints>
+                        <options>
+                            <option label="30240">keep</option>
+                            <option label="30241">disable</option>
+                        </options>
+                    </constraints>
+                    <control type="list" format="string"/>
+                </setting>
+            </group>
+
+            <group id="2" label="30202">
+                <setting id="sub_rule1_when_audio" type="string" label="30215">
+                    <default>en</default>
+                    <constraints>
+                        <allowempty>true</allowempty>
+                    </constraints>
+                    <control type="edit" format="string"/>
+                </setting>
+                <setting id="sub_rule1_action" type="string" label="30210">
+                    <default>select</default>
+                    <constraints>
+                        <options>
+                            <option label="30220">select</option>
+                            <option label="30221">forced_only</option>
+                            <option label="30222">off</option>
+                        </options>
+                    </constraints>
+                    <control type="list" format="string"/>
+                </setting>
+                <setting id="sub_rule1_languages" type="string" label="30211">
+                    <default>en</default>
+                    <constraints>
+                        <allowempty>true</allowempty>
+                    </constraints>
+                    <control type="edit" format="string"/>
+                </setting>
+                <setting id="sub_rule1_sdh" type="string" label="30212">
+                    <default>prefer</default>
+                    <constraints>
+                        <options>
+                            <option label="30230">prefer</option>
+                            <option label="30231">avoid</option>
+                            <option label="30232">any</option>
+                        </options>
+                    </constraints>
+                    <control type="list" format="string"/>
+                </setting>
+            </group>
+
+            <group id="3" label="30203">
+                <setting id="sub_rule2_when_audio" type="string" label="30215">
+                    <default></default>
+                    <constraints>
+                        <allowempty>true</allowempty>
+                    </constraints>
+                    <control type="edit" format="string"/>
+                </setting>
+                <setting id="sub_rule2_action" type="string" label="30210">
+                    <default>off</default>
+                    <constraints>
+                        <options>
+                            <option label="30220">select</option>
+                            <option label="30221">forced_only</option>
+                            <option label="30222">off</option>
+                        </options>
+                    </constraints>
+                    <control type="list" format="string"/>
+                </setting>
+                <setting id="sub_rule2_languages" type="string" label="30211">
+                    <default></default>
+                    <constraints>
+                        <allowempty>true</allowempty>
+                    </constraints>
+                    <control type="edit" format="string"/>
+                </setting>
+                <setting id="sub_rule2_sdh" type="string" label="30212">
+                    <default>avoid</default>
+                    <constraints>
+                        <options>
+                            <option label="30230">prefer</option>
+                            <option label="30231">avoid</option>
+                            <option label="30232">any</option>
+                        </options>
+                    </constraints>
+                    <control type="list" format="string"/>
+                </setting>
+            </group>
+
+            <group id="4" label="30204">
+                <setting id="sub_rule3_when_audio" type="string" label="30215">
+                    <default></default>
+                    <constraints>
+                        <allowempty>true</allowempty>
+                    </constraints>
+                    <control type="edit" format="string"/>
+                </setting>
+                <setting id="sub_rule3_action" type="string" label="30210">
+                    <default>select</default>
+                    <constraints>
+                        <options>
+                            <option label="30220">select</option>
+                            <option label="30221">forced_only</option>
+                            <option label="30222">off</option>
+                        </options>
+                    </constraints>
+                    <control type="list" format="string"/>
+                </setting>
+                <setting id="sub_rule3_languages" type="string" label="30211">
+                    <default></default>
+                    <constraints>
+                        <allowempty>true</allowempty>
+                    </constraints>
+                    <control type="edit" format="string"/>
+                </setting>
+                <setting id="sub_rule3_sdh" type="string" label="30212">
+                    <default>avoid</default>
+                    <constraints>
+                        <options>
+                            <option label="30230">prefer</option>
+                            <option label="30231">avoid</option>
+                            <option label="30232">any</option>
+                        </options>
+                    </constraints>
+                    <control type="list" format="string"/>
+                </setting>
+            </group>
+        </category>
+
+        <category id="advanced" label="30400">
+            <group id="1" label="30400">
+                <setting id="tmdb_api_key" type="string" label="30401">
+                    <default></default>
+                    <constraints>
+                        <allowempty>true</allowempty>
+                    </constraints>
+                    <control type="edit" format="string"/>
+                </setting>
+                <setting id="auto_detect_tmdb_key" type="boolean" label="30402">
+                    <default>true</default>
+                    <control type="toggle"/>
+                </setting>
+                <setting id="use_custom_rules_json" type="boolean" label="30403">
+                    <default>true</default>
+                    <control type="toggle"/>
+                </setting>
+                <setting id="initial_delay_ms" type="integer" label="30404">
+                    <default>800</default>
+                    <constraints>
+                        <minimum>0</minimum>
+                        <step>100</step>
+                        <maximum>10000</maximum>
+                    </constraints>
+                    <control type="slider" format="integer">
+                        <popup>false</popup>
+                    </control>
+                </setting>
+                <setting id="verify_delay_ms" type="integer" label="30405">
+                    <default>2500</default>
+                    <constraints>
+                        <minimum>0</minimum>
+                        <step>250</step>
+                        <maximum>15000</maximum>
+                    </constraints>
+                    <control type="slider" format="integer">
+                        <popup>false</popup>
+                    </control>
+                </setting>
+            </group>
+        </category>
+    </section>
+</settings>

@@ -1,0 +1,33 @@
+{
+  "audio": {
+    "mode": "original",
+    "fallback_languages": ["en"],
+    "avoid_commentary": true,
+    "avoid_audio_description": true,
+    "prefer_high_quality": true
+  },
+  "subtitle_rules": [
+    {
+      "when_audio": ["en"],
+      "action": "select",
+      "languages": ["en"],
+      "sdh": "prefer",
+      "allow_forced_fallback": true,
+      "on_no_match": "keep"
+    },
+    {
+      "when_audio": ["es"],
+      "action": "forced_only",
+      "languages": ["es-419", "es", "es-es"],
+      "on_no_match": "disable"
+    },
+    {
+      "when_audio": ["*"],
+      "action": "select",
+      "languages": ["es-419", "es", "es-es", "en"],
+      "sdh": "avoid",
+      "allow_forced_fallback": true,
+      "on_no_match": "keep"
+    }
+  ]
+}
