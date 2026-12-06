@@ -2,7 +2,12 @@
 import re
 import unicodedata
 
-from lib.languages import LANG_MAP, NAME_LANG_PATTERNS, UNKNOWN_LANG_CODES
+from lib.languages import (
+    LANG_MAP,
+    NAME_LANG_PATTERNS,
+    UNKNOWN_LANG_CODES,
+    is_valid_iso639_3_passthrough,
+)
 
 # Region aliases normalized per base language
 REGION_ALIASES = {
@@ -116,6 +121,18 @@ def _fold_words(text):
     return _fold(text).replace('_', ' ')
 
 
+def _extract_bcp47_region(parts, base):
+    """Extract normalized region subtag from split BCP-47 parts, skipping 4-letter script subtags (except for zh)."""
+    if len(parts) < 2:
+        return ''
+    if base != 'zh' and len(parts) >= 3 and len(parts[1]) == 4 and parts[1].isascii() and parts[1].isalpha():
+        raw_region = parts[2]
+    else:
+        raw_region = parts[1]
+    aliases = REGION_ALIASES.get(base, {})
+    return aliases.get(raw_region, raw_region)
+
+
 def normalize_lang(raw_lang, track_name=''):
     """Return canonical ISO 639-1 code (or ISO 639-3 passthrough) or '' if unknown."""
     raw = _fold(raw_lang)
@@ -126,8 +143,8 @@ def normalize_lang(raw_lang, track_name=''):
         if base and base not in UNKNOWN_LANG_CODES:
             if base in LANG_MAP:
                 return LANG_MAP[base]
-            # Passthrough valid 2-letter or 3-letter ISO 639-3 codes (e.g. 'ast', 'gsw', 'nan')
-            if len(base) in (2, 3) and base.isascii() and base.isalpha():
+            # Only passthrough 3-letter ISO 639-3 codes when raw looks like a language tag (no spaces)
+            if ' ' not in raw and is_valid_iso639_3_passthrough(base):
                 return base
 
     name = _fold_words(track_name)
@@ -140,7 +157,7 @@ def normalize_lang(raw_lang, track_name=''):
 
 def parse_lang_tag(spec):
     """
-    Parse a user-configured language tag such as 'es-419', 'es-MX', 'pt-br', 'de-at', 'ast', 'en', or '*'.
+    Parse a user-configured language tag such as 'es-419', 'es-MX', 'pt-br', 'de-at', 'sr-Latn-RS', 'ast', 'en', or '*'.
     Returns (base_lang, normalized_region). Region is '' if none specified.
     """
     raw = _fold(spec)
@@ -155,16 +172,14 @@ def parse_lang_tag(spec):
 
     base = LANG_MAP.get(parts[0], '')
     if not base:
-        if parts[0] not in UNKNOWN_LANG_CODES and len(parts[0]) in (2, 3) and parts[0].isascii() and parts[0].isalpha():
+        if is_valid_iso639_3_passthrough(parts[0]):
             base = parts[0]
         else:
             return '', ''
 
     region = ''
     if len(parts) > 1:
-        raw_region = parts[1]
-        aliases = REGION_ALIASES.get(base, {})
-        region = aliases.get(raw_region, raw_region)
+        region = _extract_bcp47_region(parts, base)
     elif raw in ('latino', 'latam'):
         region = '419'
     elif raw in ('castellano', 'castilian'):
@@ -209,9 +224,8 @@ def classify_stream_region(stream, base_lang):
             return '419'
         if has_spain and not has_latam:
             return 'es'
-        return ''
 
-    if base_lang == 'pt':
+    elif base_lang == 'pt':
         if RE_PT_BR_TAG.search(raw_lang):
             return 'br'
         if RE_PT_PT_TAG.search(raw_lang):
@@ -222,9 +236,8 @@ def classify_stream_region(stream, base_lang):
             return 'br'
         if has_pt and not has_br:
             return 'pt'
-        return ''
 
-    if base_lang == 'fr':
+    elif base_lang == 'fr':
         if RE_FR_CA_TAG.search(raw_lang):
             return 'ca'
         if RE_FR_FR_TAG.search(raw_lang):
@@ -235,9 +248,8 @@ def classify_stream_region(stream, base_lang):
             return 'ca'
         if has_fr and not has_ca:
             return 'fr'
-        return ''
 
-    if base_lang == 'zh':
+    elif base_lang == 'zh':
         if RE_ZH_HANS_TAG.search(raw_lang):
             return 'hans'
         if RE_ZH_HANT_TAG.search(raw_lang):
@@ -248,9 +260,8 @@ def classify_stream_region(stream, base_lang):
             return 'hans'
         if has_hant and not has_hans:
             return 'hant'
-        return ''
 
-    if base_lang == 'en':
+    elif base_lang == 'en':
         if RE_EN_US_TAG.search(raw_lang):
             return 'us'
         if RE_EN_GB_TAG.search(raw_lang):
@@ -261,15 +272,13 @@ def classify_stream_region(stream, base_lang):
             return 'us'
         if has_gb and not has_us:
             return 'gb'
-        return ''
 
-    # Generic BCP-47 region fallback (e.g. 'de-at', 'nl-be', 'ar-eg', 'en-au', 'ast-es')
+    # Generic BCP-47 region fallback (e.g. 'en-au', 'fr-be', 'de-at', 'sr-Latn-RS', 'es-Latn-419', 'ast-es')
     parts = [p for p in re.split(r'[-_]', raw_lang) if p]
     if len(parts) >= 2:
-        tag_base = LANG_MAP.get(parts[0], parts[0] if len(parts[0]) in (2, 3) and parts[0].isalpha() else '')
+        tag_base = LANG_MAP.get(parts[0], parts[0] if is_valid_iso639_3_passthrough(parts[0]) else '')
         if tag_base == base_lang:
-            aliases = REGION_ALIASES.get(base_lang, {})
-            return aliases.get(parts[1], parts[1])
+            return _extract_bcp47_region(parts, base_lang)
     return ''
 
 

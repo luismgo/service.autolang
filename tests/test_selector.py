@@ -77,6 +77,21 @@ class TestLanguageParsing(unittest.TestCase):
         self.assertEqual(normalize_lang('gsw'), 'gsw')
         self.assertEqual(parse_lang_tag('ast-ES'), ('ast', 'es'))
         self.assertEqual(normalize_lang('zxx'), '')
+        # Invalid 2-letter, private-use, and non-language words must NOT short-circuit name fallback
+        self.assertEqual(normalize_lang('xx', 'Spanish (Latin America)'), 'es')
+        self.assertEqual(normalize_lang('un', 'English 5.1'), 'en')
+        self.assertEqual(normalize_lang('not specified', 'English'), 'en')
+        self.assertEqual(normalize_lang('qaa', 'Japanese'), 'ja')
+        self.assertEqual(parse_lang_tag('off'), ('', ''))
+        # Free-text false positives avoided
+        self.assertEqual(normalize_lang('und', 'Traditional Japanese'), 'ja')
+        self.assertEqual(normalize_lang('und', 'Parking Fines'), '')
+        # BCP-47 generic region fallback works for en/fr/es AND script subtags
+        self.assertEqual(classify_stream_region({'language': 'en-AU', 'name': ''}, 'en'), 'au')
+        self.assertEqual(classify_stream_region({'language': 'fr-BE', 'name': ''}, 'fr'), 'be')
+        self.assertEqual(classify_stream_region({'language': 'sr-Latn-RS', 'name': ''}, 'sr'), 'rs')
+        self.assertEqual(classify_stream_region({'language': 'es-Latn-419', 'name': ''}, 'es'), '419')
+        self.assertEqual(parse_lang_tag('sr-Latn-RS'), ('sr', 'rs'))
 
     def test_generic_bcp47_and_iso639_3_subtitle_selection(self):
         rules = [

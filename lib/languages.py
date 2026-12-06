@@ -7,7 +7,19 @@ import re
 
 UNKNOWN_LANG_CODES = frozenset((
     'und', 'unk', 'unknown', 'xxx', 'none', 'mul', 'zxx', 'mis', 'nil', 'n/a',
+    'not', 'off', 'yes', 'all', 'any', 'sub', 'dub', 'aac', 'dts', 'sdh', 'non',
 ))
+
+
+def is_valid_iso639_3_passthrough(code):
+    """Accept 3-letter ASCII codes not in UNKNOWN_LANG_CODES or private-use qaa..qtz."""
+    if not code or len(code) != 3 or not code.isascii() or not code.isalpha():
+        return False
+    if code in UNKNOWN_LANG_CODES:
+        return False
+    if 'qaa' <= code <= 'qtz':
+        return False
+    return True
 
 # Complete official ISO 639-1 table (184 languages):
 # (iso639_1, (iso639_2t, iso639_2b, aliases...), (safe_name_keywords...))
@@ -221,11 +233,14 @@ _PRIORITY_NAME_PATTERNS = [
     ('en', re.compile(r'\b(english|ingles|en[-\s](?:us|gb|uk|ca|au))\b')),
     ('fr', re.compile(r'\b(french|frances|francais|vff|vfq|vfi)\b')),
     ('pt', re.compile(r'\b(portuguese|portugues|brazilian|brasileiro|pt[-\s](?:br|pt))\b')),
-    ('zh', re.compile(r'\b(chinese|mandarin|cantonese|chino|simplified|traditional)\b')),
+    ('zh', re.compile(r'\b(chinese|mandarin|cantonese|chino)\b')),
 ]
 
 # Skip single-word names that collide with common non-language metadata words in track titles
-_SKIP_FREE_TEXT_NAMES = frozenset(('latin', 'cree', 'ewe', 'afar', 'komi', 'venda', 'pali', 'akan', 'shona', 'sango'))
+_SKIP_FREE_TEXT_NAMES = frozenset((
+    'latin', 'cree', 'ewe', 'afar', 'komi', 'venda', 'pali', 'akan', 'shona', 'sango',
+    'fines', 'gales',
+))
 
 
 def _build_name_patterns():
