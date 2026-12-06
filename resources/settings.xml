@@ -37,7 +37,12 @@
                             <option label="30104">disabled</option>
                         </options>
                     </constraints>
-                    <control type="list" format="string"/>
+                    <dependencies>
+                        <dependency type="enable" setting="auto_audio">true</dependency>
+                    </dependencies>
+                    <control type="list" format="string">
+                        <heading>30101</heading>
+                    </control>
                 </setting>
                 <setting id="audio_preferred_languages" type="string" label="30105">
                     <default></default>
@@ -45,27 +50,68 @@
                         <allowempty>true</allowempty>
                     </constraints>
                     <dependencies>
-                        <dependency type="enable" setting="audio_mode" operator="is">preferred</dependency>
+                        <dependency type="enable">
+                            <and>
+                                <condition setting="auto_audio" operator="is">true</condition>
+                                <condition setting="audio_mode" operator="is">preferred</condition>
+                            </and>
+                        </dependency>
                     </dependencies>
-                    <control type="edit" format="string"/>
+                    <control type="edit" format="string">
+                        <heading>30105</heading>
+                    </control>
                 </setting>
                 <setting id="audio_fallback_languages" type="string" label="30106">
                     <default>en</default>
                     <constraints>
                         <allowempty>true</allowempty>
                     </constraints>
-                    <control type="edit" format="string"/>
+                    <dependencies>
+                        <dependency type="enable">
+                            <and>
+                                <condition setting="auto_audio" operator="is">true</condition>
+                                <condition setting="audio_mode" operator="!is">disabled</condition>
+                            </and>
+                        </dependency>
+                    </dependencies>
+                    <control type="edit" format="string">
+                        <heading>30106</heading>
+                    </control>
                 </setting>
                 <setting id="audio_avoid_commentary" type="boolean" label="30107">
                     <default>true</default>
+                    <dependencies>
+                        <dependency type="enable">
+                            <and>
+                                <condition setting="auto_audio" operator="is">true</condition>
+                                <condition setting="audio_mode" operator="!is">disabled</condition>
+                            </and>
+                        </dependency>
+                    </dependencies>
                     <control type="toggle"/>
                 </setting>
                 <setting id="audio_avoid_ad" type="boolean" label="30108">
                     <default>true</default>
+                    <dependencies>
+                        <dependency type="enable">
+                            <and>
+                                <condition setting="auto_audio" operator="is">true</condition>
+                                <condition setting="audio_mode" operator="!is">disabled</condition>
+                            </and>
+                        </dependency>
+                    </dependencies>
                     <control type="toggle"/>
                 </setting>
                 <setting id="audio_prefer_hq" type="boolean" label="30109">
                     <default>true</default>
+                    <dependencies>
+                        <dependency type="enable">
+                            <and>
+                                <condition setting="auto_audio" operator="is">true</condition>
+                                <condition setting="audio_mode" operator="!is">disabled</condition>
+                            </and>
+                        </dependency>
+                    </dependencies>
                     <control type="toggle"/>
                 </setting>
             </group>
@@ -82,14 +128,21 @@
                             <option label="30222">off</option>
                         </options>
                     </constraints>
-                    <control type="list" format="string"/>
+                    <control type="list" format="string">
+                        <heading>30210</heading>
+                    </control>
                 </setting>
                 <setting id="sub_default_languages" type="string" label="30211">
                     <default>en</default>
                     <constraints>
                         <allowempty>true</allowempty>
                     </constraints>
-                    <control type="edit" format="string"/>
+                    <dependencies>
+                        <dependency type="enable" setting="sub_default_action" operator="!is">off</dependency>
+                    </dependencies>
+                    <control type="edit" format="string">
+                        <heading>30211</heading>
+                    </control>
                 </setting>
                 <setting id="sub_default_sdh" type="string" label="30212">
                     <default>avoid</default>
@@ -100,7 +153,12 @@
                             <option label="30232">any</option>
                         </options>
                     </constraints>
-                    <control type="list" format="string"/>
+                    <dependencies>
+                        <dependency type="enable" setting="sub_default_action" operator="is">select</dependency>
+                    </dependencies>
+                    <control type="list" format="string">
+                        <heading>30212</heading>
+                    </control>
                 </setting>
                 <setting id="sub_allow_forced_fallback" type="boolean" label="30213">
                     <default>true</default>
@@ -114,7 +172,9 @@
                             <option label="30241">disable</option>
                         </options>
                     </constraints>
-                    <control type="list" format="string"/>
+                    <control type="list" format="string">
+                        <heading>30214</heading>
+                    </control>
                 </setting>
             </group>
 
@@ -124,7 +184,9 @@
                     <constraints>
                         <allowempty>true</allowempty>
                     </constraints>
-                    <control type="edit" format="string"/>
+                    <control type="edit" format="string">
+                        <heading>30215</heading>
+                    </control>
                 </setting>
                 <setting id="sub_rule1_action" type="string" label="30210">
                     <default>select</default>
@@ -135,7 +197,9 @@
                             <option label="30222">off</option>
                         </options>
                     </constraints>
-                    <control type="list" format="string"/>
+                    <control type="list" format="string">
+                        <heading>30210</heading>
+                    </control>
                 </setting>
                 <setting id="sub_rule1_languages" type="string" label="30211">
                     <default></default>
@@ -145,7 +209,9 @@
                     <dependencies>
                         <dependency type="enable" setting="sub_rule1_action" operator="!is">off</dependency>
                     </dependencies>
-                    <control type="edit" format="string"/>
+                    <control type="edit" format="string">
+                        <heading>30211</heading>
+                    </control>
                 </setting>
                 <setting id="sub_rule1_sdh" type="string" label="30212">
                     <default>avoid</default>
@@ -159,7 +225,9 @@
                     <dependencies>
                         <dependency type="enable" setting="sub_rule1_action" operator="is">select</dependency>
                     </dependencies>
-                    <control type="list" format="string"/>
+                    <control type="list" format="string">
+                        <heading>30212</heading>
+                    </control>
                 </setting>
             </group>
 
@@ -169,7 +237,9 @@
                     <constraints>
                         <allowempty>true</allowempty>
                     </constraints>
-                    <control type="edit" format="string"/>
+                    <control type="edit" format="string">
+                        <heading>30215</heading>
+                    </control>
                 </setting>
                 <setting id="sub_rule2_action" type="string" label="30210">
                     <default>off</default>
@@ -180,14 +250,21 @@
                             <option label="30222">off</option>
                         </options>
                     </constraints>
-                    <control type="list" format="string"/>
+                    <control type="list" format="string">
+                        <heading>30210</heading>
+                    </control>
                 </setting>
                 <setting id="sub_rule2_languages" type="string" label="30211">
                     <default></default>
                     <constraints>
                         <allowempty>true</allowempty>
                     </constraints>
-                    <control type="edit" format="string"/>
+                    <dependencies>
+                        <dependency type="enable" setting="sub_rule2_action" operator="!is">off</dependency>
+                    </dependencies>
+                    <control type="edit" format="string">
+                        <heading>30211</heading>
+                    </control>
                 </setting>
                 <setting id="sub_rule2_sdh" type="string" label="30212">
                     <default>avoid</default>
@@ -198,7 +275,12 @@
                             <option label="30232">any</option>
                         </options>
                     </constraints>
-                    <control type="list" format="string"/>
+                    <dependencies>
+                        <dependency type="enable" setting="sub_rule2_action" operator="is">select</dependency>
+                    </dependencies>
+                    <control type="list" format="string">
+                        <heading>30212</heading>
+                    </control>
                 </setting>
             </group>
 
@@ -208,7 +290,9 @@
                     <constraints>
                         <allowempty>true</allowempty>
                     </constraints>
-                    <control type="edit" format="string"/>
+                    <control type="edit" format="string">
+                        <heading>30215</heading>
+                    </control>
                 </setting>
                 <setting id="sub_rule3_action" type="string" label="30210">
                     <default>select</default>
@@ -219,14 +303,21 @@
                             <option label="30222">off</option>
                         </options>
                     </constraints>
-                    <control type="list" format="string"/>
+                    <control type="list" format="string">
+                        <heading>30210</heading>
+                    </control>
                 </setting>
                 <setting id="sub_rule3_languages" type="string" label="30211">
                     <default></default>
                     <constraints>
                         <allowempty>true</allowempty>
                     </constraints>
-                    <control type="edit" format="string"/>
+                    <dependencies>
+                        <dependency type="enable" setting="sub_rule3_action" operator="!is">off</dependency>
+                    </dependencies>
+                    <control type="edit" format="string">
+                        <heading>30211</heading>
+                    </control>
                 </setting>
                 <setting id="sub_rule3_sdh" type="string" label="30212">
                     <default>avoid</default>
@@ -237,7 +328,12 @@
                             <option label="30232">any</option>
                         </options>
                     </constraints>
-                    <control type="list" format="string"/>
+                    <dependencies>
+                        <dependency type="enable" setting="sub_rule3_action" operator="is">select</dependency>
+                    </dependencies>
+                    <control type="list" format="string">
+                        <heading>30212</heading>
+                    </control>
                 </setting>
             </group>
         </category>
@@ -249,7 +345,9 @@
                     <constraints>
                         <allowempty>true</allowempty>
                     </constraints>
-                    <control type="edit" format="string"/>
+                    <control type="edit" format="string">
+                        <heading>30401</heading>
+                    </control>
                 </setting>
                 <setting id="auto_detect_tmdb_key" type="boolean" label="30402">
                     <default>true</default>

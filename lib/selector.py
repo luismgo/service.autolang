@@ -4,10 +4,21 @@ import unicodedata
 
 from lib.languages import (
     LANG_MAP,
-    NAME_LANG_PATTERNS,
     UNKNOWN_LANG_CODES,
     is_valid_iso639_3_passthrough,
+    match_name_lang,
 )
+
+# Ambiguous 2-letter ISO codes that are also common English/metadata words when a free-text phrase is passed
+_AMBIGUOUS_PHRASE_PREFIXES = frozenset((
+    'am', 'an', 'as', 'be', 'by', 'do', 'go', 'he', 'hi', 'if', 'in',
+    'is', 'it', 'me', 'my', 'no', 'of', 'on', 'or', 'so', 'to', 'up', 'us',
+))
+
+RE_LANG_SPLIT = re.compile(r'[-_\s/]')
+RE_TAG_SPLIT = re.compile(r'[-_\s/]+')
+RE_LIST_SPLIT = re.compile(r'[,;\s]+')
+RE_REGION_SPLIT = re.compile(r'[-_]')
 
 # Region aliases normalized per base language
 REGION_ALIASES = {
@@ -42,11 +53,11 @@ RE_COMMENTARY = re.compile(
     r'isolated\s+score|score\s+only|music\s+only|behind\s+the\s+scenes)\b'
 )
 RE_AUDIO_DESC = re.compile(
-    r'(\baudio\s*descript\w*|\baudiodescrip\w*|\bvisually\s*impaired\b|\bdescriptive\b|\bnarrat(?:ed|ion)\b|'
-    r'[\(\[]ad[\)\]])'
+    r'(\baudio\s*descript\w*|\baudiodescrip\w*|\bvisually\s*impaired\b|\bdescriptive(?:\s+audio|\s+narrat\w*)?\b|'
+    r'\baudio\s*narrat\w*\b|[\(\[]ad[\)\]])'
 )
 RE_FORCED = re.compile(
-    r'\b(forced|forzados?|foreign\s*(?:parts|only|dialogue)?|signs?\s*(?:&|and)?\s*songs?|'
+    r'\b(forced|forzados?|foreign\s+(?:parts|only|dialogue|audio)|signs?\s*(?:&|and)?\s*songs?|'
     r'signs?\s*only|songs?\s*only|carteles|letreros|rotulos)\b'
 )
 RE_NON_SDH = re.compile(r'\b(non|no)[-\s]*(?:sdh|hi|cc)\b')
@@ -93,25 +104,38 @@ RE_EN_GB_TAG = re.compile(r'^(?:en|eng)[-_](?:gb|uk)\b')
 RE_EN_US_NAME = re.compile(r'\b(american|us\s+english|en[-\s]us)\b')
 RE_EN_GB_NAME = re.compile(r'\b(british|uk\s+english|en[-\s](?:gb|uk))\b')
 
-CODEC_PATTERNS = [
-    (re.compile(r'(?<![a-z0-9])(truehd|atmos)(?![a-z0-9])'), 60),
-    (re.compile(r'(?<![a-z0-9])(dts[-\s]*hd\s*ma|dtshd[\s_-]*ma)(?![a-z0-9])'), 55),
-    (re.compile(r'(?<![a-z0-9])(dts[-\s]*hd|dtshd[\s_-]*hra|flac)(?![a-z0-9])'), 50),
-    (re.compile(r'(?<![a-z0-9])(lpcm|pcm)(?![a-z0-9])'), 48),
-    (re.compile(r'(?<![a-z0-9])(eac3|e-ac3|dd\+|ddp)(?![a-z0-9])'), 40),
-    (re.compile(r'(?<![a-z0-9])dts(?![a-z0-9])'), 38),
-    (re.compile(r'(?<![a-z0-9])(ac3|dd)(?![a-z0-9+])'), 30),
-    (re.compile(r'(?<![a-z0-9])opus(?![a-z0-9])'), 25),
-    (re.compile(r'(?<![a-z0-9])aac(?![a-z0-9])'), 20),
-    (re.compile(r'(?<![a-z0-9])vorbis(?![a-z0-9])'), 15),
-    (re.compile(r'(?<![a-z0-9])mp3(?![a-z0-9])'), 10),
-]
+_CODEC_END = r'(?=$|[^a-z0-9]|[0-9]\.[0-9])'
+CODEC_PATTERNS = (
+    (re.compile(r'(?<![a-z0-9])(?:truehd|atmos)' + _CODEC_END), 60),
+    (re.compile(r'(?<![a-z0-9])(?:dts[-\s]*hd\s*ma|dtshd[\s_-]*ma|dts:?x)' + _CODEC_END), 55),
+    (re.compile(r'(?<![a-z0-9])(?:dts[-\s]*hd|dtshd[\s_-]*hra|flac)' + _CODEC_END), 50),
+    (re.compile(r'(?<![a-z0-9])(?:lpcm|pcm)' + _CODEC_END), 48),
+    (re.compile(r'(?<![a-z0-9])(?:eac3|e-ac-?3|ec-?3|dd\+|ddp)' + _CODEC_END), 40),
+    (re.compile(r'(?<![a-z0-9])dts' + _CODEC_END), 38),
+    (re.compile(r'(?<![a-z0-9])(?:ac-?3|dd)(?=$|[^a-z0-9+]|[0-9]\.[0-9])'), 30),
+    (re.compile(r'(?<![a-z0-9])opus' + _CODEC_END), 25),
+    (re.compile(r'(?<![a-z0-9])aac' + _CODEC_END), 20),
+    (re.compile(r'(?<![a-z0-9])vorbis' + _CODEC_END), 15),
+    (re.compile(r'(?<![a-z0-9])mp3' + _CODEC_END), 10),
+)
+
+
+def _safe_int(val, default=0):
+    if isinstance(val, bool) or val is None:
+        return default
+    try:
+        return int(val)
+    except (TypeError, ValueError, OverflowError):
+        return default
 
 
 def _fold(text):
     if not text:
         return ''
-    norm = unicodedata.normalize('NFKD', str(text))
+    s = text if isinstance(text, str) else str(text)
+    if s.isascii():
+        return s.lower().strip()
+    norm = unicodedata.normalize('NFKD', s)
     ascii_str = ''.join(ch for ch in norm if not unicodedata.combining(ch))
     return ascii_str.lower().strip()
 
@@ -139,9 +163,9 @@ def normalize_lang(raw_lang, track_name=''):
     if raw and raw not in UNKNOWN_LANG_CODES:
         if raw in LANG_MAP:
             return LANG_MAP[raw]
-        base = re.split(r'[-_\s/]', raw)[0]
+        base = RE_LANG_SPLIT.split(raw, 1)[0]
         if base and base not in UNKNOWN_LANG_CODES:
-            if base in LANG_MAP:
+            if base in LANG_MAP and not (' ' in raw and base in _AMBIGUOUS_PHRASE_PREFIXES):
                 return LANG_MAP[base]
             # Only passthrough 3-letter ISO 639-3 codes when raw looks like a language tag (no spaces)
             if ' ' not in raw and is_valid_iso639_3_passthrough(base):
@@ -149,9 +173,7 @@ def normalize_lang(raw_lang, track_name=''):
 
     name = _fold_words(track_name)
     if name:
-        for code, pattern in NAME_LANG_PATTERNS:
-            if pattern.search(name):
-                return code
+        return match_name_lang(name)
     return ''
 
 
@@ -161,12 +183,14 @@ def parse_lang_tag(spec):
     Returns (base_lang, normalized_region). Region is '' if none specified.
     """
     raw = _fold(spec)
-    if not raw or raw in UNKNOWN_LANG_CODES:
+    if not raw:
         return '', ''
     if raw in ('*', 'any', 'all'):
         return '*', ''
+    if raw in UNKNOWN_LANG_CODES:
+        return '', ''
 
-    parts = [p for p in re.split(r'[-_\s/]+', raw) if p]
+    parts = [p for p in RE_TAG_SPLIT.split(raw) if p]
     if not parts:
         return '', ''
 
@@ -193,9 +217,11 @@ def parse_lang_list(spec):
     if not spec:
         return []
     if isinstance(spec, str):
-        tokens = [t.strip() for t in re.split(r'[,;\s]+', spec) if t.strip()]
+        tokens = [t.strip() for t in RE_LIST_SPLIT.split(spec) if t.strip()]
+    elif isinstance(spec, (list, tuple, set)):
+        tokens = [t.strip() for t in spec if isinstance(t, str) and t.strip()]
     else:
-        tokens = [str(t).strip() for t in spec if str(t).strip()]
+        return []
 
     result = []
     seen = set()
@@ -274,7 +300,7 @@ def classify_stream_region(stream, base_lang):
             return 'gb'
 
     # Generic BCP-47 region fallback (e.g. 'en-au', 'fr-be', 'de-at', 'sr-Latn-RS', 'es-Latn-419', 'ast-es')
-    parts = [p for p in re.split(r'[-_]', raw_lang) if p]
+    parts = [p for p in RE_REGION_SPLIT.split(raw_lang) if p]
     if len(parts) >= 2:
         tag_base = LANG_MAP.get(parts[0], parts[0] if is_valid_iso639_3_passthrough(parts[0]) else '')
         if tag_base == base_lang:
@@ -333,6 +359,46 @@ def _codec_score(stream):
     return 0
 
 
+def _compile_priority_index(priority_list):
+    """Precompute O(1) lookup tables for a parsed priority list [(base, region), ...]."""
+    exact = {}
+    generic = {}
+    explicit_regions = {}
+    wildcard_idx = None
+    for idx, (base, region) in enumerate(priority_list or ()):
+        if base == '*':
+            if wildcard_idx is None:
+                wildcard_idx = idx
+        elif region:
+            explicit_regions.setdefault(base, set()).add(region)
+            exact.setdefault((base, region), idx)
+        else:
+            generic.setdefault(base, idx)
+    return exact, generic, explicit_regions, wildcard_idx
+
+
+def _match_priority_rank_indexed(stream_base, stream_region, compiled_index):
+    if not stream_base or not compiled_index:
+        return None
+    exact, generic, explicit_regions, wildcard_idx = compiled_index
+
+    if stream_region:
+        idx = exact.get((stream_base, stream_region))
+        if idx is not None:
+            return idx, 1, '%s-%s' % (stream_base, stream_region)
+
+    g_idx = generic.get(stream_base)
+    if g_idx is not None:
+        if not stream_region:
+            return g_idx, 1, stream_base
+        if stream_region not in explicit_regions.get(stream_base, ()):
+            return g_idx, 0, stream_base
+
+    if wildcard_idx is not None:
+        return wildcard_idx, 0, '*'
+    return None
+
+
 def _match_priority_rank(stream_base, stream_region, priority_list):
     """
     Match (stream_base, stream_region) against a parsed priority list [(base, region), ...].
@@ -341,41 +407,16 @@ def _match_priority_rank(stream_base, stream_region, priority_list):
     """
     if not stream_base or not priority_list:
         return None
-
-    explicit_regions = {}
-    for base, region in priority_list:
-        if region:
-            explicit_regions.setdefault(base, set()).add(region)
-
-    # 1. Exact (base, region) match
-    if stream_region:
-        for idx, (base, region) in enumerate(priority_list):
-            if base == stream_base and region == stream_region:
-                return idx, 1, '%s-%s' % (base, region)
-
-    # 2. Generic base match (e.g. 'es' matches generic 'es', or unlisted variant like 'es-es' if not listed elsewhere)
-    for idx, (base, region) in enumerate(priority_list):
-        if base == stream_base and region == '':
-            if not stream_region:
-                return idx, 1, base
-            if stream_region not in explicit_regions.get(base, ()):
-                return idx, 0, base
-
-    # 3. Wildcard '*' match
-    for idx, (base, region) in enumerate(priority_list):
-        if base == '*':
-            return idx, 0, '*'
-
-    return None
+    return _match_priority_rank_indexed(stream_base, stream_region, _compile_priority_index(priority_list))
 
 
 def _audio_score(stream, avoid_commentary=True, avoid_audio_desc=True, prefer_high_quality=True):
-    idx = stream.get('index', 0)
+    idx = _safe_int(stream.get('index', 0), 0)
     comm_penalty = -1000 if (avoid_commentary and is_commentary(stream)) else 0
     ad_penalty = -500 if (avoid_audio_desc and is_audio_description(stream)) else 0
     orig_bonus = 50 if stream.get('isoriginal') else 0
     default_bonus = 10 if stream.get('isdefault') else 0
-    channels = int(stream.get('channels', 0) or 0)
+    channels = _safe_int(stream.get('channels', 0), 0)
     codec = _codec_score(stream)
     if prefer_high_quality:
         return (comm_penalty + ad_penalty, orig_bonus, codec, channels, default_bonus, -idx)
@@ -387,41 +428,49 @@ def select_audio_stream(audiostreams, original_lang=None, audio_config=None):
     Choose the best audio stream according to audio_config.
     Returns (selected_stream_dict_or_None, resolved_audio_lang_code, reason_str).
     """
-    if not audiostreams:
+    valid_streams = [s for s in (audiostreams or ()) if isinstance(s, dict)]
+    if not valid_streams:
         return None, '', 'no_audio_streams'
 
-    cfg = audio_config or {}
-    mode = (cfg.get('mode') or 'original').lower()
+    cfg = audio_config if isinstance(audio_config, dict) else {}
+    mode = str(cfg.get('mode') or 'original').strip().lower()
     if mode == 'disabled':
         return None, '', 'audio_disabled'
 
-    avoid_comm = cfg.get('avoid_commentary', True)
-    avoid_ad = cfg.get('avoid_audio_description', True)
-    prefer_hq = cfg.get('prefer_high_quality', True)
+    avoid_comm = bool(cfg.get('avoid_commentary', True))
+    avoid_ad = bool(cfg.get('avoid_audio_description', True))
+    prefer_hq = bool(cfg.get('prefer_high_quality', True))
     preferred_list = parse_lang_list(cfg.get('preferred_languages', ''))
     fallback_list = parse_lang_list(cfg.get('fallback_languages', ''))
+
+    # Precompute stream metadata and scores once per call
+    analyzed = []
+    for s in valid_streams:
+        base = normalize_lang(s.get('language', ''), s.get('name', ''))
+        region = classify_stream_region(s, base) if base else ''
+        score = _audio_score(s, avoid_comm, avoid_ad, prefer_hq)
+        analyzed.append((s, base, region, score))
 
     def pick_from_priority(prio_list, reason_prefix, require_clean=False):
         if not prio_list:
             return None
-        candidates = []
-        for s in audiostreams:
-            base = normalize_lang(s.get('language', ''), s.get('name', ''))
+        compiled = _compile_priority_index(prio_list)
+        best_item = None
+        for s, base, region, score in analyzed:
             if not base:
                 continue
-            region = classify_stream_region(s, base)
-            ranked = _match_priority_rank(base, region, prio_list)
+            if require_clean and score[0] < 0:
+                continue
+            ranked = _match_priority_rank_indexed(base, region, compiled)
             if ranked is None:
                 continue
             p_idx, exact_flag, tag = ranked
-            score = _audio_score(s, avoid_comm, avoid_ad, prefer_hq)
-            if require_clean and score[0] < 0:
-                continue
-            candidates.append(((score[0], -p_idx, exact_flag) + score[1:], s, base, tag))
-        if not candidates:
+            key = (score[0], -p_idx, exact_flag) + score[1:]
+            if best_item is None or key > best_item[0]:
+                best_item = (key, s, base, tag)
+        if best_item is None:
             return None
-        candidates.sort(key=lambda item: item[0], reverse=True)
-        _, best, base, tag = candidates[0]
+        _, best, base, tag = best_item
         return best, base, '%s:%s' % (reason_prefix, tag)
 
     if mode == 'preferred':
@@ -432,24 +481,23 @@ def select_audio_stream(audiostreams, original_lang=None, audio_config=None):
     # 'original' mode (and fallback when preferred mode finds no clean match)
     target = normalize_lang(original_lang) if original_lang else ''
     if mode == 'original' and target:
-        target_prio = [(b, r) for (b, r) in (preferred_list + fallback_list) if b == target]
-        if (target, '') not in target_prio:
+        target_prio = []
+        seen_tp = set()
+        for pair in preferred_list + fallback_list:
+            if pair[0] == target and pair not in seen_tp:
+                seen_tp.add(pair)
+                target_prio.append(pair)
+        if (target, '') not in seen_tp:
             target_prio.append((target, ''))
         picked = pick_from_priority(target_prio, 'matched_original_lang', require_clean=True)
         if picked:
             return picked
 
     # Fallback: MKV/container 'isoriginal' flag (clean only)
-    flagged = [
-        s for s in audiostreams
-        if s.get('isoriginal')
-        and not (avoid_comm and is_commentary(s))
-        and not (avoid_ad and is_audio_description(s))
-    ]
+    flagged = [item for item in analyzed if item[0].get('isoriginal') and item[3][0] >= 0]
     if flagged:
-        best = max(flagged, key=lambda s: _audio_score(s, avoid_comm, avoid_ad, prefer_hq))
-        lang = normalize_lang(best.get('language', ''), best.get('name', ''))
-        return best, lang, 'matched_isoriginal_flag'
+        best_s, best_lang, _, _ = max(flagged, key=lambda item: item[3])
+        return best_s, best_lang, 'matched_isoriginal_flag'
 
     # Fallback: user's fallback language priority list (clean only)
     if fallback_list:
@@ -458,19 +506,16 @@ def select_audio_stream(audiostreams, original_lang=None, audio_config=None):
             return picked
 
     # Final fallback: default non-commentary stream (or first stream if all are commentary/AD)
-    clean = [
-        s for s in audiostreams
-        if not (avoid_comm and is_commentary(s))
-        and not (avoid_ad and is_audio_description(s))
-    ]
-    pool = clean if clean else audiostreams
-    defaults = [s for s in pool if s.get('isdefault')]
-    best = defaults[0] if defaults else pool[0]
-    lang = normalize_lang(best.get('language', ''), best.get('name', ''))
-    return best, lang, 'fallback_default'
+    clean = [item for item in analyzed if item[3][0] >= 0]
+    pool = clean if clean else analyzed
+    defaults = [item for item in pool if item[0].get('isdefault')]
+    best_s, best_lang, _, _ = defaults[0] if defaults else pool[0]
+    return best_s, best_lang, 'fallback_default'
 
 
 def _rule_matches_audio(rule, audio_base, audio_region):
+    if not isinstance(rule, dict):
+        return False
     when_audio = parse_lang_list(rule.get('when_audio', ''))
     if not when_audio:
         return False
@@ -485,9 +530,20 @@ def _rule_matches_audio(rule, audio_base, audio_region):
 
 def find_matching_subtitle_rule(rules, audio_lang, audio_region=''):
     """Find the first subtitle rule matching the given audio language (and optional region)."""
-    audio_base = normalize_lang(audio_lang) if audio_lang else ''
-    for rule in rules or []:
-        if _rule_matches_audio(rule, audio_base, audio_region):
+    audio_base = ''
+    eff_region = _fold(audio_region) if audio_region else ''
+    if audio_lang:
+        if not eff_region:
+            parsed_base, parsed_region = parse_lang_tag(audio_lang)
+            if parsed_base and parsed_base != '*':
+                audio_base = parsed_base
+                eff_region = parsed_region
+            else:
+                audio_base = normalize_lang(audio_lang)
+        else:
+            audio_base = normalize_lang(audio_lang)
+    for rule in rules or ():
+        if _rule_matches_audio(rule, audio_base, eff_region):
             return rule
     return None
 
@@ -524,12 +580,13 @@ def select_subtitle_stream(subtitles, audio_lang, subtitle_rules=None, audio_reg
     if not rule:
         return 'keep', None, 'no_matching_rule'
 
-    action = (rule.get('action') or 'select').lower()
+    action = str(rule.get('action') or 'select').strip().lower()
     if action == 'off':
         return 'disable', None, 'rule_off'
 
-    on_no_match = (rule.get('on_no_match') or 'keep').lower()
-    if not subtitles:
+    on_no_match = str(rule.get('on_no_match') or 'keep').strip().lower()
+    valid_subs = [s for s in (subtitles or ()) if isinstance(s, dict)]
+    if not valid_subs:
         if action == 'forced_only' or on_no_match == 'disable':
             return 'disable', None, 'no_subtitles_disable'
         return 'keep', None, 'no_subtitles'
@@ -540,28 +597,28 @@ def select_subtitle_stream(subtitles, audio_lang, subtitle_rules=None, audio_reg
             return 'disable', None, 'empty_languages_disable'
         return 'keep', None, 'empty_languages'
 
-    sdh_pref = (rule.get('sdh') or 'avoid').lower()
+    sdh_pref = str(rule.get('sdh') or 'avoid').strip().lower()
     allow_forced_fallback = bool(rule.get('allow_forced_fallback', True))
+    compiled_prio = _compile_priority_index(prio_list)
 
-    candidates = []
-    for sub in subtitles:
+    best_candidate = None
+    for sub in valid_subs:
         base = normalize_lang(sub.get('language', ''), sub.get('name', ''))
         if not base:
             continue
         region = classify_stream_region(sub, base)
-        ranked = _match_priority_rank(base, region, prio_list)
+        ranked = _match_priority_rank_indexed(base, region, compiled_prio)
         if ranked is None:
             continue
 
+        if is_commentary(sub):
+            continue
+
         p_idx, exact_flag, tag = ranked
-        idx = sub.get('index', 0)
+        idx = _safe_int(sub.get('index', 0), 0)
         forced = is_forced_sub(sub)
-        comm = is_commentary(sub)
         sdh = is_sdh_sub(sub, base_lang=base)
         is_def = 1 if sub.get('isdefault') else 0
-
-        if comm:
-            continue
 
         if action == 'forced_only':
             if not forced:
@@ -574,13 +631,11 @@ def select_subtitle_stream(subtitles, audio_lang, subtitle_rules=None, audio_reg
                 tier = 100
                 if sdh_pref == 'prefer':
                     sdh_score = 1 if sdh else 0
-                    label = '%s_sdh' % tag if sdh else '%s_full' % tag
                 elif sdh_pref == 'avoid':
                     sdh_score = 0 if sdh else 1
-                    label = '%s_sdh' % tag if sdh else '%s_full' % tag
                 else:
                     sdh_score = 0
-                    label = '%s_full' % tag
+                label = '%s_sdh' % tag if sdh else '%s_full' % tag
             elif allow_forced_fallback:
                 tier = 20
                 sdh_score = 0
@@ -588,13 +643,14 @@ def select_subtitle_stream(subtitles, audio_lang, subtitle_rules=None, audio_reg
             else:
                 continue
 
-        candidates.append(((tier, -p_idx, exact_flag, sdh_score, is_def, -idx), sub, label))
+        key = (tier, -p_idx, exact_flag, sdh_score, is_def, -idx)
+        if best_candidate is None or key > best_candidate[0]:
+            best_candidate = (key, sub, label)
 
-    if not candidates:
+    if best_candidate is None:
         if action == 'forced_only' or on_no_match == 'disable':
             return 'disable', None, 'no_matching_subtitle_disable'
         return 'keep', None, 'no_matching_subtitle'
 
-    candidates.sort(key=lambda item: item[0], reverse=True)
-    _, best_sub, best_label = candidates[0]
+    _, best_sub, best_label = best_candidate
     return 'enable', best_sub, best_label

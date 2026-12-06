@@ -25,7 +25,29 @@ jobs:
             exit 1
           fi
       - name: Run unit tests
-        run: python3 -m unittest discover -s tests -v
+        run: python3 -W error::ResourceWarning -m unittest discover -s tests -v
+      - name: Extract release notes from CHANGELOG.md
+        run: |
+          TAG_VER="${GITHUB_REF_NAME#v}"
+          python3 - "$TAG_VER" <<'EOF'
+          import re
+          import sys
+
+          ver = sys.argv[1]
+          with open("CHANGELOG.md", "r", encoding="utf-8") as f:
+              text = f.read()
+
+          pattern = re.compile(
+              r"^## \[" + re.escape(ver) + r"\][^\n]*\n(.*?)(?=^## \[|\Z)",
+              re.MULTILINE | re.DOTALL,
+          )
+          match = pattern.search(text)
+          if not match or not match.group(1).strip():
+              sys.exit(f"Missing changelog entry for version {ver} in CHANGELOG.md")
+
+          with open("release_notes.md", "w", encoding="utf-8") as out:
+              out.write(match.group(1).strip() + "\n")
+          EOF
       - name: Build Kodi zip
         id: build
         run: |
@@ -35,4 +57,5 @@ jobs:
         uses: softprops/action-gh-release@v2
         with:
           files: ${{ steps.build.outputs.zip_path }}
-          generate_release_notes: true
+          body_path: release_notes.md
+          generate_release_notes: false

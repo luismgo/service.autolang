@@ -8,16 +8,21 @@ import re
 UNKNOWN_LANG_CODES = frozenset((
     'und', 'unk', 'unknown', 'xxx', 'none', 'mul', 'zxx', 'mis', 'nil', 'n/a',
     'not', 'off', 'yes', 'all', 'any', 'sub', 'dub', 'aac', 'dts', 'sdh', 'non',
+    'vff', 'vfq', 'vfi', 'pcm', 'ogg', 'srt', 'ass', 'ssa', 'mka', 'ac3', 'mp3',
+    'raw', 'sfx',
 ))
 
 
 def is_valid_iso639_3_passthrough(code):
     """Accept 3-letter ASCII codes not in UNKNOWN_LANG_CODES or private-use qaa..qtz."""
-    if not code or len(code) != 3 or not code.isascii() or not code.isalpha():
+    if not isinstance(code, str):
         return False
-    if code in UNKNOWN_LANG_CODES:
+    norm = code.lower()
+    if len(norm) != 3 or not norm.isascii() or not norm.isalpha():
         return False
-    if 'qaa' <= code <= 'qtz':
+    if norm in UNKNOWN_LANG_CODES:
+        return False
+    if 'qaa' <= norm <= 'qtz':
         return False
     return True
 
@@ -228,13 +233,13 @@ for _code, _codes, _names in ISO_639_1_DATA:
 
 
 # High-priority free-text patterns (checked before generic name table so 'Latin American Spanish' -> 'es', not 'la')
-_PRIORITY_NAME_PATTERNS = [
-    ('es', re.compile(r'\b(spanish|espanol|castellano|castilian|latino|latam|latin\s+american?|es[-\s](?:419|mx|la|es|ar|co|cl))\b')),
-    ('en', re.compile(r'\b(english|ingles|en[-\s](?:us|gb|uk|ca|au))\b')),
-    ('fr', re.compile(r'\b(french|frances|francais|vff|vfq|vfi)\b')),
-    ('pt', re.compile(r'\b(portuguese|portugues|brazilian|brasileiro|pt[-\s](?:br|pt))\b')),
-    ('zh', re.compile(r'\b(chinese|mandarin|cantonese|chino)\b')),
-]
+_PRIORITY_NAME_PATTERNS = (
+    ('es', re.compile(r'\b(?:spanish|espanol|castellano|castilian|latino(?:americano|americana)?|latam|latin\s+american?|es[-\s](?:419|la|lat|mx|es|ar|co|cl|pe|ve|ec|gt|uy|py|bo|cr|pa|do|sv|hn|ni|pr|us|xl))\b')),
+    ('en', re.compile(r'\b(?:english|ingles|en[-\s](?:us|gb|uk|ca|au))\b')),
+    ('fr', re.compile(r'\b(?:french|frances|francais|vff|vfq|vfi)\b')),
+    ('pt', re.compile(r'\b(?:portuguese|portugues|brazilian|brasileiro|pt[-\s](?:br|pt))\b')),
+    ('zh', re.compile(r'\b(?:chinese|mandarin|cantonese|chino)\b')),
+)
 
 # Skip single-word names that collide with common non-language metadata words in track titles
 _SKIP_FREE_TEXT_NAMES = frozenset((
@@ -243,17 +248,34 @@ _SKIP_FREE_TEXT_NAMES = frozenset((
 ))
 
 
-def _build_name_patterns():
-    patterns = list(_PRIORITY_NAME_PATTERNS)
-    covered = set(code for code, _ in _PRIORITY_NAME_PATTERNS)
+def _build_generic_name_matcher():
+    covered = frozenset(code for code, _ in _PRIORITY_NAME_PATTERNS)
+    keyword_to_lang = {}
     for code, _, names in ISO_639_1_DATA:
         canon = CANONICAL_OVERRIDES.get(code, code)
         if canon in covered:
             continue
-        safe = [re.escape(n) for n in names if len(n) >= 4 and n not in _SKIP_FREE_TEXT_NAMES]
-        if safe:
-            patterns.append((canon, re.compile(r'\b(?:' + '|'.join(safe) + r')\b')))
-    return patterns
+        for name in names:
+            if len(name) >= 4 and name not in _SKIP_FREE_TEXT_NAMES:
+                keyword_to_lang.setdefault(name, canon)
+    # Sort longest keywords first so multi-word names match before shorter prefixes
+    ordered = sorted(keyword_to_lang.keys(), key=len, reverse=True)
+    pattern = re.compile(r'\b(?:' + '|'.join(re.escape(k) for k in ordered) + r')\b') if ordered else None
+    return pattern, keyword_to_lang
 
 
-NAME_LANG_PATTERNS = _build_name_patterns()
+_GENERIC_NAME_PATTERN, _GENERIC_NAME_TO_LANG = _build_generic_name_matcher()
+
+
+def match_name_lang(folded_name):
+    """Infer canonical ISO 639-1 code from a folded track name in O(1) regex calls."""
+    if not folded_name:
+        return ''
+    for code, pattern in _PRIORITY_NAME_PATTERNS:
+        if pattern.search(folded_name):
+            return code
+    if _GENERIC_NAME_PATTERN is not None:
+        m = _GENERIC_NAME_PATTERN.search(folded_name)
+        if m:
+            return _GENERIC_NAME_TO_LANG.get(m.group(0), '')
+    return ''

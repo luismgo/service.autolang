@@ -6,6 +6,7 @@ VALID_AUDIO_MODES = ('original', 'preferred', 'disabled')
 VALID_SUB_ACTIONS = ('select', 'forced_only', 'off')
 VALID_SDH_MODES = ('prefer', 'avoid', 'any')
 VALID_NO_MATCH = ('keep', 'disable')
+MAX_RULES_JSON_BYTES = 256 * 1024
 
 
 def _as_bool(val, default=False):
@@ -23,10 +24,13 @@ def _as_bool(val, default=False):
 
 
 def _as_int(val, default=0, min_val=None, max_val=None):
-    try:
-        num = int(val)
-    except (TypeError, ValueError):
+    if isinstance(val, bool):
         num = default
+    else:
+        try:
+            num = int(val)
+        except (TypeError, ValueError, OverflowError):
+            num = default
     if min_val is not None and num < min_val:
         num = min_val
     if max_val is not None and num > max_val:
@@ -35,31 +39,40 @@ def _as_int(val, default=0, min_val=None, max_val=None):
 
 
 def _as_choice(val, valid, default):
-    s = str(val or '').strip().lower()
+    if not isinstance(val, str):
+        return default
+    s = val.strip().lower()
     return s if s in valid else default
 
 
-def _normalize_rule(raw, default_on_no_match='keep'):
+def _extract_str_list(raw_val, log_fn=None, field_name=''):
+    if isinstance(raw_val, str):
+        return [x.strip() for x in raw_val.replace(';', ',').split(',') if x.strip()]
+    if isinstance(raw_val, list):
+        out = []
+        for item in raw_val:
+            if isinstance(item, str):
+                s = item.strip()
+                if s:
+                    out.append(s)
+            elif log_fn:
+                log_fn('ignoring non-string entry %r in %s' % (item, field_name or 'list'))
+        return out
+    return []
+
+
+def _normalize_rule(raw, default_on_no_match='keep', log_fn=None):
     if not isinstance(raw, dict):
+        if log_fn:
+            log_fn('ignoring non-object subtitle rule: %r' % (raw,))
         return None
-    when_audio = raw.get('when_audio')
-    if isinstance(when_audio, str):
-        when_audio = [x.strip() for x in when_audio.replace(';', ',').split(',') if x.strip()]
-    elif isinstance(when_audio, list):
-        when_audio = [str(x).strip() for x in when_audio if str(x).strip()]
-    else:
-        when_audio = []
-
+    when_audio = _extract_str_list(raw.get('when_audio'), log_fn=log_fn, field_name='when_audio')
     if not when_audio:
+        if log_fn:
+            log_fn('ignoring subtitle rule without valid when_audio: %r' % (raw,))
         return None
 
-    languages = raw.get('languages', '')
-    if isinstance(languages, str):
-        languages = [x.strip() for x in languages.replace(';', ',').split(',') if x.strip()]
-    elif isinstance(languages, list):
-        languages = [str(x).strip() for x in languages if str(x).strip()]
-    else:
-        languages = []
+    languages = _extract_str_list(raw.get('languages', ''), log_fn=log_fn, field_name='languages')
 
     return {
         'when_audio': when_audio,
@@ -148,43 +161,64 @@ def build_config(settings, rules_json_path=None, log_fn=None):
 
     if config['use_custom_rules_json'] and rules_json_path and os.path.isfile(rules_json_path):
         try:
+            file_size = os.path.getsize(rules_json_path)
+            if file_size > MAX_RULES_JSON_BYTES:
+                raise ValueError('rules.json exceeds max size (%d bytes)' % MAX_RULES_JSON_BYTES)
             with open(rules_json_path, 'r', encoding='utf-8') as f:
                 custom = json.load(f)
             if not isinstance(custom, dict):
                 raise ValueError('rules.json root must be a JSON object')
 
-            if isinstance(custom.get('audio'), dict):
+            applied_any = False
+
+            if 'audio' in custom:
                 ca = custom['audio']
-                if 'mode' in ca and config['auto_audio']:
-                    config['audio']['mode'] = _as_choice(ca['mode'], VALID_AUDIO_MODES, config['audio']['mode'])
-                for key in ('preferred_languages', 'fallback_languages'):
-                    if key in ca:
-                        val = ca[key]
-                        if isinstance(val, list):
-                            val = ','.join(str(x).strip() for x in val if str(x).strip())
-                        config['audio'][key] = str(val or '').strip()
-                for key in ('avoid_commentary', 'avoid_audio_description', 'prefer_high_quality'):
-                    if key in ca:
-                        config['audio'][key] = _as_bool(ca[key], config['audio'][key])
+                if isinstance(ca, dict):
+                    applied_any = True
+                    if 'mode' in ca and config['auto_audio']:
+                        config['audio']['mode'] = _as_choice(ca['mode'], VALID_AUDIO_MODES, config['audio']['mode'])
+                    for key in ('preferred_languages', 'fallback_languages'):
+                        if key in ca:
+                            val = ca[key]
+                            if isinstance(val, list):
+                                items = _extract_str_list(val, log_fn=log, field_name='audio.%s' % key)
+                                config['audio'][key] = ','.join(items)
+                            elif isinstance(val, str):
+                                config['audio'][key] = val.strip()
+                            else:
+                                log('ignoring invalid audio.%s value: %r' % (key, val))
+                    for key in ('avoid_commentary', 'avoid_audio_description', 'prefer_high_quality'):
+                        if key in ca:
+                            config['audio'][key] = _as_bool(ca[key], config['audio'][key])
+                else:
+                    log('ignoring invalid audio section in rules.json (expected object)')
 
-            if isinstance(custom.get('subtitle_rules'), list):
-                parsed_rules = []
-                default_nm = _as_choice(s.get('sub_on_no_match'), VALID_NO_MATCH, 'keep')
-                for item in custom['subtitle_rules']:
-                    nr = _normalize_rule(item, default_on_no_match=default_nm)
-                    if nr:
-                        parsed_rules.append(nr)
-                config['subtitle_rules'] = parsed_rules
+            if 'subtitle_rules' in custom:
+                raw_rules = custom['subtitle_rules']
+                if isinstance(raw_rules, list):
+                    applied_any = True
+                    parsed_rules = []
+                    default_nm = _as_choice(s.get('sub_on_no_match'), VALID_NO_MATCH, 'keep')
+                    for item in raw_rules:
+                        nr = _normalize_rule(item, default_on_no_match=default_nm, log_fn=log)
+                        if nr:
+                            parsed_rules.append(nr)
+                    config['subtitle_rules'] = parsed_rules
+                else:
+                    log('ignoring invalid subtitle_rules section in rules.json (expected list)')
 
-            config['rules_source'] = 'rules.json'
-            log('loaded custom rules from %s' % rules_json_path)
+            if applied_any:
+                config['rules_source'] = 'rules.json'
+                log('loaded custom rules from %s' % rules_json_path)
+            else:
+                log('rules.json had no valid audio/subtitle_rules sections, using Kodi settings')
         except Exception as exc:
             log('failed to load rules.json (%s), using Kodi settings' % exc)
 
     return config
 
 
-def read_kodi_settings(addon):
+def read_kodi_settings(addon, log_fn=None):
     """Read all supported settings from an xbmcaddon.Addon instance into a plain dict."""
     bool_keys = (
         'enabled',
@@ -230,16 +264,19 @@ def read_kodi_settings(addon):
     for k in bool_keys:
         try:
             out[k] = addon.getSettingBool(k)
-        except Exception:
-            pass
+        except Exception as exc:
+            if log_fn:
+                log_fn('failed reading bool setting %s: %s' % (k, exc))
     for k in int_keys:
         try:
             out[k] = addon.getSettingInt(k)
-        except Exception:
-            pass
+        except Exception as exc:
+            if log_fn:
+                log_fn('failed reading int setting %s: %s' % (k, exc))
     for k in str_keys:
         try:
             out[k] = addon.getSettingString(k)
-        except Exception:
-            pass
+        except Exception as exc:
+            if log_fn:
+                log_fn('failed reading string setting %s: %s' % (k, exc))
     return out

@@ -305,6 +305,41 @@ class TestSubtitleSelection(unittest.TestCase):
         self.assertEqual(action, 'disable')
         self.assertIsNone(sub)
 
+    def test_wildcards_malformed_streams_codecs_and_false_positives(self):
+        # Wildcards 'any' and 'all' must not be swallowed by UNKNOWN_LANG_CODES
+        self.assertEqual(parse_lang_tag('any'), ('*', ''))
+        self.assertEqual(parse_lang_tag('all'), ('*', ''))
+        self.assertEqual(parse_lang_list(12345), [])
+
+        # Ambiguous phrases and dubbing tokens should fall back to track name
+        self.assertEqual(normalize_lang('no audio', 'English'), 'en')
+        self.assertEqual(normalize_lang('vff', 'French VFF'), 'fr')
+
+        # Malformed streams must not crash audio or subtitle selection
+        streams = [
+            None,
+            {'index': None, 'language': 'eng', 'name': 'English DDP5.1', 'channels': '5.1'},
+            {'index': 1, 'language': 'eng', 'name': 'English AAC2.0', 'channels': 2},
+            {'index': 2, 'language': 'eng', 'name': 'Narration', 'codec': 'ac-3', 'channels': 2},
+        ]
+        chosen, lang, _ = select_audio_stream(streams, original_lang='en')
+        self.assertEqual(lang, 'en')
+        # DDP5.1 (score 40) beats AC-3 (30) and AAC2.0 (20)
+        self.assertEqual(chosen['name'], 'English DDP5.1')
+
+        # 'English (Foreign)' should NOT be treated as forced, and sdh='any' reports accurate label
+        rules = [
+            {'when_audio': ['es-419'], 'action': 'select', 'languages': ['en'], 'sdh': 'any'},
+        ]
+        subs = [
+            None,
+            {'index': None, 'language': 'eng', 'name': 'English (Foreign) SDH'},
+        ]
+        action, sub, reason = select_subtitle_stream(subs, 'es-419', rules)
+        self.assertEqual(action, 'enable')
+        self.assertEqual(sub['name'], 'English (Foreign) SDH')
+        self.assertEqual(reason, 'en_sdh')
+
 
 if __name__ == '__main__':
     unittest.main()
